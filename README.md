@@ -1,4 +1,4 @@
-﻿# Weather-Aware Truck Routing
+# Weather-Aware Truck Routing
 
 React + Django app that helps a truck driver choose the safest of three routes based on weather at the truck's estimated arrival time, load weight, and travel time.
 

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Django settings for the weather-aware truck routing API.
 
 Design notes:
