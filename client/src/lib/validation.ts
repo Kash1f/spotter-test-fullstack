@@ -4,6 +4,11 @@ import { toDepartureIso } from './time'
 /** Same upper bound as the backend (server/trips/serializers.py MAX_LOAD_LB). */
 export const MAX_LOAD_LB = 200_000
 
+/** Same forecast reach as the backend (server/trips/services/clients/open_meteo.py MAX_DAYS_AHEAD). */
+export const MAX_DAYS_AHEAD = 14
+/** The form defaults to the next full hour; allow a short grace so a slow typist is not rejected. */
+const PAST_GRACE_MS = 60 * 60 * 1000
+
 export interface TripFormValues {
   origin: Place | null
   destination: Place | null
@@ -31,7 +36,7 @@ export function parseLoad(text: string): number | null {
   return Number.isFinite(value) ? value : null
 }
 
-export function validateTrip(values: TripFormValues): ValidationResult {
+export function validateTrip(values: TripFormValues, now: Date = new Date()): ValidationResult {
   const errors: FieldErrors = {}
 
   if (values.origin === null) errors.origin = 'Choose a starting place from the suggestions.'
@@ -46,7 +51,16 @@ export function validateTrip(values: TripFormValues): ValidationResult {
   }
 
   const departureIso = toDepartureIso(values.departure)
-  if (departureIso === null) errors.departure = 'Enter a valid departure date and time.'
+  if (departureIso === null) {
+    errors.departure = 'Enter a valid departure date and time.'
+  } else {
+    const at = new Date(departureIso).getTime()
+    if (at < now.getTime() - PAST_GRACE_MS) {
+      errors.departure = 'The departure is in the past. Choose a time from now on.'
+    } else if (at > now.getTime() + MAX_DAYS_AHEAD * 24 * 60 * 60 * 1000) {
+      errors.departure = `Forecasts reach ${MAX_DAYS_AHEAD} days ahead. Choose an earlier departure.`
+    }
+  }
 
   const load = parseLoad(values.loadLb)
   if (load === null) {

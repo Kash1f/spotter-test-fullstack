@@ -28,8 +28,8 @@ describe('ForecastSlider', () => {
   })
 
   it('shows the text summary and the markers-vs-heatmap caption', () => {
-    render(<ForecastSlider start={START} totalHours={49} hour={0} onChange={vi.fn()} summary="Route A: no checkpoints at High or worse." />)
-    expect(screen.getByText(/Route A: no checkpoints at High or worse\./)).toBeTruthy()
+    render(<ForecastSlider start={START} totalHours={49} hour={0} onChange={vi.fn()} summary="Route A: no checkpoints at Moderate or worse." />)
+    expect(screen.getByText(/Route A: no checkpoints at Moderate or worse\./)).toBeTruthy()
     expect(screen.getByText(/Markers show risk at your ETA/)).toBeTruthy()
   })
 })

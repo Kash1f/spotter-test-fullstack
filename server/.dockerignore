@@ -1,0 +1,10 @@
+# Keep secrets, local environments and junk out of the image.
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+staticfiles/
+db.sqlite3

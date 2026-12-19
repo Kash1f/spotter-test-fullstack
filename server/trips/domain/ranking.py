@@ -35,6 +35,7 @@ class RankingResult:
     order: list[int]  # indices into the input, best first
     recommended_index: int
     recommended_has_no_travel: bool  # True => even the best route has impassable miles
+    reason: str  # one sentence: the first criterion on which the best route beats the runner-up
 
 
 def _bucket(value: float, size: float) -> int:
@@ -54,6 +55,27 @@ def ranking_key(metrics: RouteMetrics) -> tuple:
     )
 
 
+def explain_ranking(best: RouteMetrics, runner_up: RouteMetrics | None) -> str:
+    """One sentence on why `best` won: the first criterion (same order and buckets as
+    ranking_key) on which it beats `runner_up`. Lives next to ranking_key so the explanation
+    can never use different buckets from the decision."""
+    if runner_up is None:
+        return "The only route available."
+    if _bucket(best.no_travel_miles, MILES_TOLERANCE) < _bucket(runner_up.no_travel_miles, MILES_TOLERANCE):
+        return "Fewest No Travel miles."
+    if _bucket(best.severe_miles, MILES_TOLERANCE) < _bucket(runner_up.severe_miles, MILES_TOLERANCE):
+        return "Fewest Severe miles."
+    if _bucket(best.high_miles, MILES_TOLERANCE) < _bucket(runner_up.high_miles, MILES_TOLERANCE):
+        if _bucket(best.severe_miles, MILES_TOLERANCE) == 0:
+            return "Fewest High miles among routes with no Severe miles."
+        return "Fewest High miles."
+    avg_best = math.inf if best.avg_risk is None else _bucket(best.avg_risk, AVG_RISK_STEP)
+    avg_other = math.inf if runner_up.avg_risk is None else _bucket(runner_up.avg_risk, AVG_RISK_STEP)
+    if avg_best < avg_other:
+        return "Lowest average risk."
+    return "Equal risk to the next route, and the shortest travel time."
+
+
 def rank_routes(routes: Sequence[RouteMetrics]) -> RankingResult:
     if not routes:
         raise ValueError("at least one route is required")
@@ -64,4 +86,5 @@ def rank_routes(routes: Sequence[RouteMetrics]) -> RankingResult:
         order=order,
         recommended_index=best,
         recommended_has_no_travel=routes[best].no_travel_miles >= MILES_TOLERANCE / 2,
+        reason=explain_ranking(routes[best], routes[order[1]] if len(order) > 1 else None),
     )

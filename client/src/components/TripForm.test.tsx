@@ -66,8 +66,11 @@ describe('TripForm', () => {
     expect(screen.queryByText('Choose a destination from the suggestions.')).toBeNull()
     expect(onSubmit).not.toHaveBeenCalled()
     await pickPlace(user, 'To', 'Den')
+    // 3 days from today: always inside the forecast window, whatever day the test runs
+    const day = new Date(Date.now() + 3 * 86_400_000)
+    const dayText = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`
     await user.clear(screen.getByLabelText('Depart'))
-    await user.type(screen.getByLabelText('Depart'), '2030-06-15')
+    await user.type(screen.getByLabelText('Depart'), dayText)
     await user.clear(screen.getByLabelText('Time'))
     await user.type(screen.getByLabelText('Time'), '06:00')
     await user.type(screen.getByLabelText('Load (lb)'), '42,000')
@@ -81,7 +84,21 @@ describe('TripForm', () => {
     expect(request.load_lb).toBe(42000)
     expect(request.interval_miles).toBe(50)
     // 6:00 on the user's own clock, sent with an explicit zone
-    expect(request.departure_time).toBe(new Date('2030-06-15T06:00').toISOString())
+    expect(request.departure_time).toBe(new Date(`${dayText}T06:00`).toISOString())
+  })
+
+  it('refuses a departure in the past and shows why', async () => {
+    const onSubmit = vi.fn()
+    const user = userEvent.setup()
+    render(<TripForm onSubmit={onSubmit} loading={false} />)
+    await pickPlace(user, 'From', 'Dal')
+    await pickPlace(user, 'To', 'Den')
+    await user.clear(screen.getByLabelText('Depart'))
+    await user.type(screen.getByLabelText('Depart'), '2020-01-02')
+    await user.type(screen.getByLabelText('Load (lb)'), '42,000')
+    await user.click(screen.getByRole('button', { name: 'Compare routes' }))
+    expect(screen.getByText(/departure is in the past/i)).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('clears a picked place as soon as the text is edited', async () => {

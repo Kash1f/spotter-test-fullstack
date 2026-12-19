@@ -57,12 +57,25 @@ describe('error handling', () => {
   })
 
   it('falls back to a generic message when the error body is not ours', async () => {
-    mockFetch(async () => new Response('<html>Bad gateway</html>', { status: 502 }))
+    mockFetch(async () => new Response('<html>Teapot</html>', { status: 418 }))
     const error = (await getJson('/x/').catch((e: unknown) => e)) as ApiError
     expect(error).toBeInstanceOf(ApiError)
-    expect(error.status).toBe(502)
-    expect(error.message).toContain('502')
+    expect(error.status).toBe(418)
+    expect(error.message).toContain('418')
     expect(error.message).not.toContain('html')
+  })
+
+  it.each([502, 503, 504])('says the server is unreachable for a bodiless gateway error (%i)', async (status) => {
+    mockFetch(async () => new Response('', { status }))
+    const error = (await getJson('/x/').catch((e: unknown) => e)) as ApiError
+    expect(error).toMatchObject({ status, code: 'server_unreachable' })
+    expect(error.message).toMatch(/can't reach the server/i)
+  })
+
+  it('keeps our own message for a 503 that carries our error body', async () => {
+    mockFetch(async () => json({ error: { code: 'upstream_unavailable', message: 'Weather is down.' } }, 503))
+    const error = (await getJson('/x/').catch((e: unknown) => e)) as ApiError
+    expect(error).toMatchObject({ code: 'upstream_unavailable', message: 'Weather is down.' })
   })
 
   it('reports a network failure with status 0 and a friendly message', async () => {

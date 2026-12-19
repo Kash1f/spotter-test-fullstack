@@ -98,6 +98,8 @@ export interface Route {
 export interface AnalyzeResponse {
   recommended_index: number
   recommended_has_no_travel: boolean
+  /** One sentence from the backend on why the best route won. */
+  reason: string
   routing_profile: string
   /** UTC time that heatmap hour 0 refers to (the departure hour). */
   heatmap_start: string

@@ -114,6 +114,7 @@ def result_to_dict(result: AnalysisResult) -> dict:
     return {
         "recommended_index": result.recommended_index,
         "recommended_has_no_travel": result.recommended_has_no_travel,
+        "reason": result.reason,
         "routing_profile": "mapbox/driving",
         # Heatmap hour 0 refers to this UTC hour; hour k is k hours later (0..heatmap_hours-1).
         "heatmap_start": result.heatmap_start.isoformat().replace("+00:00", "Z"),

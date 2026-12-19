@@ -7,7 +7,7 @@ import { ResultsPanel } from './components/ResultsPanel'
 import { TripForm } from './components/TripForm'
 import { useAnalysis } from './hooks/useAnalysis'
 import { useMediaQuery } from './hooks/useMediaQuery'
-import { clampHour, describeHourSummary, heatmapPoints, summarizeHour } from './lib/heatmap'
+import { clampHour, describeHourSummary, heatmapPoints, heatStatus, summarizeHour } from './lib/heatmap'
 import { findCheckpoint, type Selection } from './lib/mapData'
 import { routeLetter } from './lib/routes'
 import { describeCheckpoint } from './lib/popup'
@@ -86,6 +86,7 @@ export default function App() {
   const safeHour = clampHour(hour, totalHours)
   const mapHour = useDeferredValue(safeHour)
   const heat = useMemo(() => (data ? heatmapPoints(data.routes, mapHour) : null), [data, mapHour])
+  const heatState = useMemo(() => (data ? heatStatus(data.routes, mapHour) : null), [data, mapHour])
   const hourSummary = useMemo(() => {
     const route = data?.routes.find((r) => r.index === selectedRouteIndex)
     return data && route ? describeHourSummary(routeLetter(route.index), summarizeHour(route.checkpoints, safeHour)) : null
@@ -99,7 +100,7 @@ export default function App() {
   return (
     <div className={styles.app}>
       <header className={styles.header}>
-        <span className={lastRequest && collapsed ? `${styles.brand} ${styles.brandWithSummary}` : styles.brand}>Spotter</span>
+        <h1 className={lastRequest && collapsed ? `${styles.brand} ${styles.brandWithSummary}` : styles.brand}>Spotter</h1>
         {lastRequest && collapsed ? (
           <div className={styles.summary}>
             <div className={styles.summaryText}>
@@ -149,6 +150,7 @@ export default function App() {
             hasResult={data !== null}
             heat={heat}
             heatmapOn={heatmapOn}
+            heatState={heatState}
             onHeatmapChange={setHeatmapOn}
             routes={routes}
             request={lastRequest}

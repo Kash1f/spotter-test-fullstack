@@ -41,16 +41,26 @@ describe('checkpointPoints', () => {
     expect(byId.get(checkpointId(0, 2))).toBe('UNKNOWN')
   })
 
-  it('gives more dangerous points a lower sort key, and unknown the highest', () => {
+  it('draws more dangerous points on top: higher sort key; unknown lowest', () => {
+    // The layer allows overlap, and then MapLibre draws a HIGHER sort key above a lower one.
     const data = realResponse()
     setLevel(data.routes[0], [1], 'NO_TRAVEL')
     setLevel(data.routes[0], [2], 'HIGH')
     setUnknown(data.routes[0], [3])
     const key = (i: number) =>
       checkpointPoints(data.routes).features.find((f) => f.properties.id === checkpointId(0, i))!.properties.sortKey
-    expect(key(1)).toBeLessThan(key(2))
-    expect(key(2)).toBeLessThan(key(0)) // HIGH before LOW
-    expect(key(3)).toBeGreaterThan(key(0))
+    expect(key(1)).toBeGreaterThan(key(2))
+    expect(key(2)).toBeGreaterThan(key(0)) // HIGH above LOW
+    expect(key(3)).toBeLessThan(key(0)) // no forecast never covers a known point
+  })
+
+  it("lifts the shown route's points above another route's at the same danger, but never above a hazard", () => {
+    const data = realResponse()
+    setLevel(data.routes[1], [0], 'SEVERE')
+    const key = (route: number, i: number) =>
+      checkpointPoints(data.routes, 0).features.find((f) => f.properties.id === checkpointId(route, i))!.properties.sortKey
+    expect(key(0, 5)).toBeGreaterThan(key(1, 5)) // both LOW: the shown route wins
+    expect(key(1, 0)).toBeGreaterThan(key(0, 5)) // another route's SEVERE still beats a calm shown point
   })
 
   it('puts the coordinates in [lon, lat] order', () => {

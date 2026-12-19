@@ -81,6 +81,7 @@ export function demoHazard(): { request: AnalyzeRequest; response: AnalyzeRespon
   }
   response.routes = [a, b, c]
   response.recommended_index = a.index
+  response.reason = 'Fewest Severe miles.'
   response.warnings = [] // the page itself shows a "Demo data" notice
   return { request: realRequest, response }
 }

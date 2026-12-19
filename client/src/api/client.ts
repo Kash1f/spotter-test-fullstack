@@ -64,5 +64,9 @@ async function toApiError(response: Response): Promise<ApiError> {
   } catch {
     // not JSON: fall through to the generic message
   }
+  // 502/503/504 with no body of ours: a proxy or gateway answered because nothing is listening behind it.
+  if (response.status === 502 || response.status === 503 || response.status === 504) {
+    return new ApiError("Can't reach the server. Check that the backend is running, then try again.", response.status, 'server_unreachable')
+  }
   return new ApiError(`The request failed (HTTP ${response.status}).`, response.status)
 }

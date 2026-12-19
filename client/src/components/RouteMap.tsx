@@ -73,7 +73,7 @@ export default function RouteMap({
   const [pointer, setPointer] = useState(false)
 
   const lines = useMemo(() => routeLines(routes, selectedRouteIndex ?? -1), [routes, selectedRouteIndex])
-  const points = useMemo(() => checkpointPoints(routes), [routes])
+  const points = useMemo(() => checkpointPoints(routes, selectedRouteIndex), [routes, selectedRouteIndex])
   const ring = useMemo(() => selectedPoint(routes, selection), [routes, selection])
 
   // Frame the routes when they arrive (or the two endpoints while we wait for them).

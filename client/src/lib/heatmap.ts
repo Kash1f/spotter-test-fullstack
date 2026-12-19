@@ -59,6 +59,26 @@ export function heatmapPoints(routes: readonly Route[], hour: number): FeatureCo
   return { type: 'FeatureCollection', features }
 }
 
+export type HeatStatus = 'glow' | 'calm' | 'no-forecast'
+
+/**
+ * Why the map would be empty, so the page can say so instead of looking broken:
+ * 'glow' = something at Moderate or worse (the glow is drawn), 'calm' = every checkpoint with a
+ * forecast is Low, 'no-forecast' = no checkpoint of any route has a forecast at this hour.
+ */
+export function heatStatus(routes: readonly Route[], hour: number): HeatStatus {
+  let known = false
+  for (const route of routes) {
+    for (const checkpoint of route.checkpoints) {
+      const level = levelAtHour(checkpoint.risk_by_hour, hour)
+      if (level === null) continue
+      known = true
+      if (HEAT_WEIGHT[level] > 0) return 'glow'
+    }
+  }
+  return known ? 'calm' : 'no-forecast'
+}
+
 /** The moment slider hour `hour` refers to. */
 export function hourTime(heatmapStart: string, hour: number): Date {
   return new Date(new Date(heatmapStart).getTime() + hour * 3_600_000)
@@ -82,8 +102,8 @@ export const tickHours = (totalHours: number): number[] => {
 }
 
 export interface HourSummary {
-  /** Checkpoints at or above High at this hour. */
-  highOrWorse: number
+  /** Checkpoints at Moderate or worse at this hour: exactly the ones the heatmap draws. */
+  elevated: number
   /** Checkpoints with a forecast at this hour. */
   known: number
   /** Checkpoints with NO forecast at this hour. */
@@ -93,25 +113,25 @@ export interface HourSummary {
 
 /** What the heatmap hour looks like along one route (a text alternative to the colours). */
 export function summarizeHour(checkpoints: readonly Checkpoint[], hour: number): HourSummary {
-  let highOrWorse = 0
+  let elevated = 0
   let known = 0
   let worst: RiskLevelName | null = null
   for (const checkpoint of checkpoints) {
     const level = levelAtHour(checkpoint.risk_by_hour, hour)
     if (level === null) continue
     known += 1
-    if (HEAT_WEIGHT[level] >= HEAT_WEIGHT.HIGH) highOrWorse += 1
+    if (HEAT_WEIGHT[level] > 0) elevated += 1
     if (worst === null || RISK_LEVELS.indexOf(level) > RISK_LEVELS.indexOf(worst)) worst = level
   }
-  return { highOrWorse, known, unknown: checkpoints.length - known, worst }
+  return { elevated, known, unknown: checkpoints.length - known, worst }
 }
 
 /** One sentence for the slider area. */
 export function describeHourSummary(routeLetter: string, summary: HourSummary): string {
   if (summary.known === 0) return `No forecast for Route ${routeLetter} at this time.`
   const base =
-    summary.highOrWorse === 0
-      ? `Route ${routeLetter}: no checkpoints at High or worse.`
-      : `Route ${routeLetter}: ${summary.highOrWorse} of ${summary.known} checkpoints at High or worse.`
+    summary.elevated === 0
+      ? `Route ${routeLetter}: no checkpoints at Moderate or worse.`
+      : `Route ${routeLetter}: ${summary.elevated} of ${summary.known} checkpoints at Moderate or worse.`
   return summary.unknown > 0 ? `${base} ${summary.unknown} with no forecast.` : base
 }

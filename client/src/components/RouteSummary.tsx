@@ -1,5 +1,5 @@
 import { RISK_LABEL, avgRiskLevel } from '../lib/risk'
-import { explainRecommendation, leadStat, ordinal, plural, routeLetter } from '../lib/routes'
+import { leadStat, ordinal, plural, routeLetter } from '../lib/routes'
 import { formatDuration, formatMiles } from '../lib/time'
 import type { AnalyzeResponse, Route } from '../types/api'
 import { RiskIcon } from './RiskIcon'
@@ -48,7 +48,7 @@ export function RecommendedCard({ route, data, selected, onSelect }: CardProps) 
         {plural(miles(m.severe_miles), 'Severe mile')}, {plural(miles(m.high_miles), 'High mile')}
       </h2>
       <p className={styles.reason}>
-        {explainRecommendation(data)}
+        {data.reason}
         {unscored > 0 ? ` Excludes ${unscored} unscored miles. May change when data returns.` : ''}
       </p>
       <dl className={styles.grid}>
@@ -101,12 +101,13 @@ export function RouteRow({
         type="button"
         className={selected ? styles.rowSelected : styles.row}
         aria-pressed={selected}
-        aria-label={`Show Route ${routeLetter(route.index)} on the map`}
         onClick={() => onSelect(route.index)}
       >
       <div className={styles.rowHead}>
-        <span className={styles.badgeOutline}>{routeLetter(route.index)}</span>
-        <span className={styles.rowName}>Route {routeLetter(route.index)}</span>
+        <span className={styles.badgeOutline} aria-hidden="true">
+          {routeLetter(route.index)}
+        </span>
+        <span className={styles.rowName}>Route {routeLetter(route.index)}</span>{' '}
         <span className={styles.rowRank}>
           {ordinal(route.rank)} · {leadStat(m)}
         </span>

@@ -63,7 +63,7 @@ def test_success_response_shape(install):
     data = response.json()
 
     assert set(data) == {
-        "recommended_index", "recommended_has_no_travel", "routing_profile", "warnings", "routes",
+        "recommended_index", "recommended_has_no_travel", "reason", "routing_profile", "warnings", "routes",
         "heatmap_start", "heatmap_hours",
     }
     assert data["heatmap_start"] == "2026-12-21T08:00:00Z" and data["heatmap_hours"] == 49

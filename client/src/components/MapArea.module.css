@@ -58,6 +58,23 @@
 .legend {
   z-index: 2;
 }
+.heatNote {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  margin: 0;
+  max-width: calc(100% - 200px);
+  padding: 8px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--ink-soft, var(--ink));
+  text-align: center;
+  pointer-events: none; /* never blocks the map underneath */
+}
 .heatToggle {
   position: absolute;
   top: 16px;

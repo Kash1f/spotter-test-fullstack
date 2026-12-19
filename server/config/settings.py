@@ -14,6 +14,8 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from .caches import build_caches
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv(BASE_DIR / ".env")
@@ -68,6 +70,9 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "EXCEPTION_HANDLER": "trips.api_errors.handle_exception",
+    # Behind a reverse proxy (nginx in Docker) every request would otherwise look like it comes from
+    # the proxy. NUM_PROXIES=1 makes DRF read the real client from the last X-Forwarded-For entry.
+    "NUM_PROXIES": int(os.environ["THROTTLE_NUM_PROXIES"]) if os.environ.get("THROTTLE_NUM_PROXIES") else None,
     # Per client address; protects the small Mapbox quota. Counters live in the cache.
     "DEFAULT_THROTTLE_RATES": {
         "analyze": os.environ.get("THROTTLE_ANALYZE", "20/min"),
@@ -75,8 +80,10 @@ REST_FRAMEWORK = {
     },
 }
 
-# Weather responses are cached in process memory (see services/clients).
-CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+# Weather responses and rate-limit counters. REDIS_URL set (Docker) -> shared Redis cache;
+# empty (plain local run, tests) -> in-process memory. See config/caches.py.
+REDIS_URL = os.environ.get("REDIS_URL", "")
+CACHES = build_caches(REDIS_URL)
 
 # External API configuration. Tokens come from the environment only.
 MAPBOX_ACCESS_TOKEN = os.environ.get("MAPBOX_ACCESS_TOKEN", "")

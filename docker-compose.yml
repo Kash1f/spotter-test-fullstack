@@ -1,0 +1,47 @@
+# Run everything:   docker compose up --build      then open http://localhost:8080
+# Stop:             docker compose down
+#
+# Secrets (the Mapbox token, the Django secret key) come from server/.env at run time.
+# They are never copied into an image (see server/.dockerignore).
+
+services:
+  redis:
+    image: redis:7-alpine
+    # A cache only: no saving to disk, 64 MB cap, oldest entries evicted first.
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  backend:
+    build: ./server
+    env_file: ./server/.env
+    environment:
+      # These override what server/.env says, because inside Docker they must differ from a local run.
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
+      REDIS_URL: "redis://redis:6379/0"
+      THROTTLE_NUM_PROXIES: "1"   # nginx is one proxy in front: count real clients, not nginx
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+    # No published port: only nginx (inside the compose network) can reach the API.
+
+  frontend:
+    build: ./client
+    ports:
+      - "8080:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped

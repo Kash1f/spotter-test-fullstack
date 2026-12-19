@@ -61,6 +61,7 @@ class AnalysisResult:
     routes: list[RouteResult]  # provider order
     recommended_index: int
     recommended_has_no_travel: bool
+    reason: str  # why the recommended route won (from the ranking)
     warnings: list[str]
     heatmap_start: datetime  # UTC whole hour that heatmap hour 0 refers to
 
@@ -123,6 +124,7 @@ def analyze(
         routes=route_results,
         recommended_index=ranking.recommended_index,
         recommended_has_no_travel=ranking.recommended_has_no_travel,
+        reason=ranking.reason,
         warnings=_warnings(route_results, ranking.recommended_has_no_travel),
         heatmap_start=heatmap_start,
     )

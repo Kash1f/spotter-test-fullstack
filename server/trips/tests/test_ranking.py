@@ -89,3 +89,28 @@ def test_bucket_rounds_halves_up_not_to_even():
     # Python's round() would give 0 for 0.5 and 2 for 1.5 / 2.5; we always round halves up.
     assert [_bucket(x, 1.0) for x in (0.5, 1.5, 2.5)] == [1, 2, 3]
     assert _bucket(0.49, 1.0) == 0 and _bucket(0.0, 1.0) == 0
+
+
+# ---- the reason sentence (mirrors the criteria order of ranking_key) -------
+
+
+def test_reason_single_route():
+    assert rank_routes([metrics()]).reason == "The only route available."
+
+
+def test_reason_names_the_first_criterion_that_separates_the_top_two():
+    assert rank_routes([metrics(no_travel=25), metrics(no_travel=0)]).reason == "Fewest No Travel miles."
+    assert rank_routes([metrics(severe=22), metrics(severe=0)]).reason == "Fewest Severe miles."
+    assert rank_routes([metrics(severe=5, high=31), metrics(severe=5, high=12)]).reason == "Fewest High miles."
+    assert (
+        rank_routes([metrics(high=31), metrics(high=12)]).reason
+        == "Fewest High miles among routes with no Severe miles."
+    )
+    assert rank_routes([metrics(avg=0.5), metrics(avg=0.3)]).reason == "Lowest average risk."
+    assert "shortest travel time" in rank_routes([metrics(avg=0.3, hours=6), metrics(avg=0.3, hours=5)]).reason
+
+
+def test_reason_uses_the_same_buckets_as_the_decision():
+    # 0.3 mi vs 0.4 mi of Severe are the same 1-mile bucket (0): a tie, so not "Fewest Severe miles".
+    result = rank_routes([metrics(severe=0.4, avg=0.5), metrics(severe=0.3, avg=0.3)])
+    assert result.reason == "Lowest average risk."

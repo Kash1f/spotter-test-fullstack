@@ -50,14 +50,18 @@ export function routeLines(routes: readonly Route[], selectedIndex: number): Fea
 
 /**
  * Every checkpoint of every route as one point collection (one map layer, however many points).
- * `sortKey` is lower for more dangerous points, so the map places them first and they stay visible
- * where checkpoints of different routes overlap. Unknown points get the highest key (least priority).
+ *
+ * `sortKey` decides which marker is drawn ON TOP where markers overlap. The layer allows overlap,
+ * and in that mode MapLibre draws a HIGHER key above a lower one (style spec, `symbol-sort-key`).
+ * So: more dangerous = higher key; a checkpoint with no forecast is lowest (it must never cover a
+ * known hazard); and among equally dangerous points the shown route's win (+1).
  */
-export function checkpointPoints(routes: readonly Route[]): FeatureCollection<PointFeature> {
+export function checkpointPoints(routes: readonly Route[], shownRouteIndex: number | null = null): FeatureCollection<PointFeature> {
   const features: PointFeature[] = []
   for (const route of routes) {
     for (const checkpoint of route.checkpoints) {
       const icon = iconFor(checkpoint)
+      const danger = icon === 'UNKNOWN' ? 0 : RISK_LEVELS.indexOf(icon) + 1
       features.push({
         type: 'Feature',
         properties: {
@@ -65,7 +69,7 @@ export function checkpointPoints(routes: readonly Route[]): FeatureCollection<Po
           routeIndex: route.index,
           checkpointIndex: checkpoint.index,
           icon,
-          sortKey: icon === 'UNKNOWN' ? RISK_LEVELS.length : RISK_LEVELS.length - 1 - RISK_LEVELS.indexOf(icon),
+          sortKey: danger * 2 + (route.index === shownRouteIndex ? 1 : 0),
         },
         geometry: { type: 'Point', coordinates: [checkpoint.lon, checkpoint.lat] },
       })

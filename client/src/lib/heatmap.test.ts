@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { realResponse } from '../test/fixtures'
+import hazardous from '../test/fixtures/analyze-denver-sacramento.json'
+import type { AnalyzeResponse } from '../types/api'
 import {
   HEAT_WEIGHT,
+  heatStatus,
   clampHour,
   describeHourSummary,
   formatHourLabel,
@@ -99,22 +102,70 @@ describe('hour labels', () => {
   })
 })
 
+describe('heatStatus', () => {
+  it("says 'calm' when everything with a forecast is Low, so an empty map is explained", () => {
+    expect(heatStatus(withPatterns({ 0: pad('0') }).routes, 0)).toBe('calm')
+  })
+  it("says 'glow' as soon as one checkpoint is Moderate or worse, and agrees with heatmapPoints", () => {
+    const data = withPatterns({ 0: pad('1') })
+    expect(heatStatus(data.routes, 0)).toBe('glow')
+    expect(heatmapPoints(data.routes, 0).features.length).toBeGreaterThan(0)
+  })
+  it("says 'no-forecast' (not calm) when no checkpoint has a forecast at that hour", () => {
+    const data = realResponse()
+    for (const r of data.routes) for (const c of r.checkpoints) c.risk_by_hour = '-'.repeat(49)
+    expect(heatStatus(data.routes, 5)).toBe('no-forecast')
+  })
+})
+
 describe('summarizeHour and describeHourSummary', () => {
-  it('counts checkpoints at High or worse, known and unknown', () => {
-    const data = withPatterns({ 0: pad('2'), 1: pad('4'), 2: pad('1'), 3: pad('-') })
+  it('counts checkpoints at Moderate or worse (what the heatmap draws), known and unknown', () => {
+    const data = withPatterns({ 0: pad('2'), 1: pad('4'), 2: pad('1'), 3: pad('-'), 4: pad('0') })
     const route = data.routes[0]
-    const summary = summarizeHour(route.checkpoints.slice(0, 4), 0)
-    expect(summary).toEqual({ highOrWorse: 2, known: 3, unknown: 1, worst: 'NO_TRAVEL' })
+    const summary = summarizeHour(route.checkpoints.slice(0, 5), 0)
+    // High, No Travel and Moderate glow; Low does not; '-' is unknown
+    expect(summary).toEqual({ elevated: 3, known: 4, unknown: 1, worst: 'NO_TRAVEL' })
   })
   it('words it, including the unknown and the no-forecast cases', () => {
-    expect(describeHourSummary('A', { highOrWorse: 2, known: 10, unknown: 1, worst: 'HIGH' })).toBe(
-      'Route A: 2 of 10 checkpoints at High or worse. 1 with no forecast.',
+    expect(describeHourSummary('A', { elevated: 2, known: 10, unknown: 1, worst: 'HIGH' })).toBe(
+      'Route A: 2 of 10 checkpoints at Moderate or worse. 1 with no forecast.',
     )
-    expect(describeHourSummary('B', { highOrWorse: 0, known: 5, unknown: 0, worst: 'LOW' })).toBe(
-      'Route B: no checkpoints at High or worse.',
+    expect(describeHourSummary('B', { elevated: 0, known: 5, unknown: 0, worst: 'LOW' })).toBe(
+      'Route B: no checkpoints at Moderate or worse.',
     )
-    expect(describeHourSummary('C', { highOrWorse: 0, known: 0, unknown: 5, worst: null })).toBe(
+    expect(describeHourSummary('C', { elevated: 0, known: 0, unknown: 5, worst: null })).toBe(
       'No forecast for Route C at this time.',
     )
+  })
+})
+
+// A REAL response with real hazards: Denver to Sacramento (45,000 lb), live forecast captured on
+// 2026-12-20 through the real backend. Its forecast has Severe checkpoint-hours (wind) at some
+// hours, so this is the only test that runs the heatmap code on real non-calm data.
+describe('real hazardous forecast (Denver to Sacramento)', () => {
+  const data = hazardous.response as unknown as AnalyzeResponse
+
+  it('has real Severe hours somewhere in the 48 h', () => {
+    const severe = data.routes.flatMap((r) => r.checkpoints).filter((c) => c.risk_by_hour.includes('3'))
+    expect(severe.length).toBeGreaterThan(0)
+  })
+
+  it('draws a glow at an hour with Severe checkpoints, and a Severe point weighs more than a High one', () => {
+    const hours = Array.from({ length: data.heatmap_hours }, (_, h) => h)
+    const hourWithSevere = hours.find((h) => data.routes.some((r) => r.checkpoints.some((c) => c.risk_by_hour[h] === '3')))
+    expect(hourWithSevere).toBeDefined()
+    const weights = heatmapPoints(data.routes, hourWithSevere!).features.map((f) => f.properties.weight)
+    expect(weights).toContain(HEAT_WEIGHT.SEVERE)
+    expect(HEAT_WEIGHT.SEVERE).toBeGreaterThan(HEAT_WEIGHT.HIGH)
+  })
+
+  it('never draws Low or unknown hours', () => {
+    for (const h of [0, 12, 24, 36, 48]) {
+      for (const f of heatmapPoints(data.routes, h).features) expect(f.properties.weight).toBeGreaterThan(0)
+    }
+  })
+
+  it('every checkpoint string covers all 49 hours', () => {
+    for (const r of data.routes) for (const c of r.checkpoints) expect(c.risk_by_hour).toHaveLength(data.heatmap_hours)
   })
 })
