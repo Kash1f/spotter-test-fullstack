@@ -262,3 +262,9 @@ Living document. Each entry reflects what is **actually implemented**. Format: C
 - **Decision:** `--workers 2 --threads 4`, user id 10001.
 - **Why:** the work is mostly waiting on the network (threads suit it); two workers give a second process for resilience. They share state through Redis.
 
+
+## D57. nginx must serve `.mjs` as JavaScript
+- **Decision:** `client/nginx.conf` includes the standard `mime.types` and adds `text/javascript mjs;`. `npm run e2e:docker` checks the running Docker stack in a real browser.
+- **Why:** the stock nginx table has no `.mjs` entry, so the map library's web worker was sent as `application/octet-stream`. Browsers refuse to run a module worker with that type. The page loaded, but routes, checkpoints and the heatmap did not draw, while the background and HTML markers still did.
+- **Found by:** looking at the Docker app in a browser. Unit tests and `vite preview` could not show it, because only nginx sets this header.
+- **Verified:** the check passes with the fix and fails without it (worker served as `application/octet-stream`, "Worker failed to load").

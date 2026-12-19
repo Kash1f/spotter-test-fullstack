@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from django.utils.dateparse import parse_datetime
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .domain.geo import haversine_miles
@@ -33,6 +34,7 @@ def _finite(value: float) -> float:
     return value
 
 
+@extend_schema_field({"type": "string", "format": "date-time", "example": "2026-12-21T08:00:00-06:00"})
 class AwareDateTimeField(serializers.Field):
     """ISO 8601 datetime that MUST carry a timezone ("Z" or an offset).
 

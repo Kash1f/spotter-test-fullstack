@@ -2,17 +2,20 @@ from django.conf import settings
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
 
+from .api_docs import analyze_schema, geocode_schema, health_schema
 from .serializers import AnalyzeRequestSerializer, GeocodeQuerySerializer, places_to_dict, result_to_dict
 from .services import factory, trip_analyzer
 from .throttles import AnalyzeThrottle, GeocodeThrottle
 
 
+@health_schema
 @api_view(["GET"])
 def health(request):
     """Liveness probe used by the hosting platform and the frontend."""
     return Response({"status": "ok"})
 
 
+@geocode_schema
 @api_view(["GET"])
 @throttle_classes([GeocodeThrottle])
 def geocode(request):
@@ -23,6 +26,7 @@ def geocode(request):
     return Response(places_to_dict(places))
 
 
+@analyze_schema
 @api_view(["POST"])
 @throttle_classes([AnalyzeThrottle])
 def analyze(request):
