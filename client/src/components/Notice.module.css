@@ -1,0 +1,31 @@
+.notice {
+  background: var(--bg);
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+}
+.title {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+.error {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+}
+.dark {
+  background: var(--ink);
+  color: #e9e8e4;
+}
+.dark .title {
+  color: #fff;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}

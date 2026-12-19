@@ -1,0 +1,69 @@
+.map {
+  position: relative;
+  flex: 1;
+  min-height: 240px;
+  background: var(--map-bg);
+  overflow: hidden;
+}
+.placeholder {
+  margin: 0;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--ink-faint);
+  font-size: 13px;
+}
+.legend {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  list-style: none;
+  margin: 0;
+  max-width: calc(100% - 32px);
+  padding: 9px 14px;
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  font-size: 12px;
+}
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.forecast {
+  flex: none;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  padding: 14px 32px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.forecastHead {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.forecastKey {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.forecastHint {
+  font-size: 14px;
+  color: var(--ink-muted);
+}
+.forecast input[type='range'] {
+  width: 100%;
+  margin: 0;
+}
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--ink-muted);
+}

@@ -1,23 +1,74 @@
-import { useEffect, useState } from 'react'
-import { getJson } from './api/client'
+import { useRef, useState } from 'react'
+import { ForecastBar, MapSlot } from './components/MapSlot'
+import { ResultsPanel } from './components/ResultsPanel'
+import { TripForm } from './components/TripForm'
+import { Button } from './components/Button'
+import { useAnalysis } from './hooks/useAnalysis'
+import type { AnalyzeRequest } from './types/api'
+import styles from './App.module.css'
 
-type BackendStatus = 'checking' | 'ok' | 'unreachable'
-
-// Phase 0 placeholder: proves the frontend can reach the backend.
-// Replaced by the real trip form and map in later phases.
 export default function App() {
-  const [status, setStatus] = useState<BackendStatus>('checking')
+  const { state, run } = useAnalysis()
+  const [lastRequest, setLastRequest] = useState<AnalyzeRequest | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
 
-  useEffect(() => {
-    getJson<{ status: string }>('/health/')
-      .then(() => setStatus('ok'))
-      .catch(() => setStatus('unreachable'))
-  }, [])
+  function submit(request: AnalyzeRequest) {
+    setLastRequest(request)
+    void run(request)
+  }
+
+  const retry = () => {
+    if (lastRequest) void run(lastRequest)
+  }
+  // On a phone the form collapses once results arrive; "Edit trip" brings it back.
+  const [editing, setEditing] = useState(false)
+  const collapsed = state.status === 'success' && !editing
+
+  function edit() {
+    setEditing(true)
+    // wait for the form to be shown, then put the cursor in it
+    requestAnimationFrame(() => formRef.current?.querySelector('input')?.focus())
+  }
 
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: '2rem' }}>
-      <h1>Weather-Aware Truck Routing</h1>
-      <p>Backend: {status}</p>
-    </main>
+    <div className={styles.app}>
+      <header className={styles.header}>
+        <span className={lastRequest && collapsed ? `${styles.brand} ${styles.brandWithSummary}` : styles.brand}>Spotter</span>
+        {lastRequest && collapsed ? (
+          <div className={styles.summary}>
+            <div className={styles.summaryText}>
+              <div className={styles.summaryTitle}>
+                {lastRequest.origin.label ?? 'Origin'} to {lastRequest.destination.label ?? 'Destination'}
+              </div>
+              <div className={styles.summaryMeta}>
+                {lastRequest.load_lb.toLocaleString('en-US')} lb · every {lastRequest.interval_miles} mi
+              </div>
+            </div>
+            <Button variant="secondary" onClick={edit}>
+              Edit trip
+            </Button>
+          </div>
+        ) : null}
+      </header>
+      <div className={styles.body}>
+        <aside className={styles.sidebar}>
+          <div className={collapsed ? styles.formCollapsed : undefined}>
+            <TripForm
+              ref={formRef}
+              loading={state.status === 'loading'}
+              onSubmit={(request) => {
+                setEditing(false)
+                submit(request)
+              }}
+            />
+          </div>
+          <ResultsPanel state={state} onRetry={retry} onEdit={edit} />
+        </aside>
+        <main className={styles.main}>
+          <MapSlot />
+          <ForecastBar />
+        </main>
+      </div>
+    </div>
   )
 }

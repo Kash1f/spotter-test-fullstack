@@ -1,0 +1,100 @@
+.card {
+  background: var(--blue-wash);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.badgeFilled,
+.badgeOutline {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  flex: none;
+}
+.badgeFilled {
+  background: var(--blue);
+  color: #fff;
+}
+.badgeOutline {
+  border: 1px solid var(--ink);
+}
+.recommended {
+  color: var(--blue);
+  font-weight: 600;
+}
+.headline {
+  font-size: 18px;
+  font-weight: 600;
+  margin: 12px 0 0;
+}
+.reason {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin: 4px 0 0;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  margin: 16px 0 0;
+}
+.grid dd,
+.grid dt {
+  margin: 0;
+}
+.grid > div {
+  display: flex;
+  flex-direction: column-reverse; /* markup order is term, then value; show value on top */
+  justify-content: flex-end;
+}
+.value {
+  font-size: 16px;
+  font-weight: 600;
+}
+.withIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.key {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-top: 1px;
+}
+.row {
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.rowHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.rowName {
+  font-size: 14px;
+  font-weight: 500;
+}
+.rowRank {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.rowMain {
+  font-size: 13px;
+  margin: 6px 0 0 28px;
+}
+.rowDetail {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin: 2px 0 0 28px;
+}

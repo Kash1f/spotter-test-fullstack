@@ -1,0 +1,30 @@
+.button {
+  height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.primary {
+  background: var(--blue);
+  color: #fff;
+}
+.secondary {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  font-weight: 500;
+}
+.light {
+  background: #fff;
+  color: var(--ink);
+}
+.button:disabled {
+  background: var(--line-soft);
+  color: var(--ink-muted);
+  border-color: transparent;
+  cursor: not-allowed;
+}

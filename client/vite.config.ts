@@ -12,6 +12,8 @@ export default defineConfig({
     },
   },
   test: {
-    environment: 'node',
+    // jsdom gives hooks and components a browser-like document; pure logic tests run fine in it too.
+    environment: 'jsdom',
+    setupFiles: ['./src/test/setup.ts'],
   },
 })

@@ -1,0 +1,68 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.idle {
+  border-top: 1px solid var(--line-soft);
+  padding-top: 24px;
+}
+.idleTitle {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+.idleText {
+  font-size: 13px;
+  color: var(--ink-muted);
+  line-height: 1.55;
+  margin: 6px 0 0;
+}
+.listLabel {
+  font-size: 12px;
+  color: var(--ink-muted);
+  margin-bottom: 4px;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.loadingText {
+  font-size: 13px;
+}
+.progress {
+  height: 4px;
+  background: var(--line-soft);
+  margin-top: 8px;
+  border-radius: 2px;
+  overflow: hidden;
+}
+.progressBar {
+  width: 35%;
+  height: 4px;
+  background: var(--blue);
+  border-radius: 2px;
+  animation: slide 1.4s ease-in-out infinite;
+}
+@keyframes slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+.skeleton {
+  background: var(--line-soft);
+  border-radius: 3px;
+  height: 14px;
+}
+.skeletonCard {
+  height: 150px;
+  border-radius: var(--radius-lg);
+}
+.line60 { width: 60%; }
+.line55 { width: 55%; }
+.line45 { width: 45%; height: 12px; margin-top: 10px; }
+.line40 { width: 40%; height: 12px; margin-top: 10px; }

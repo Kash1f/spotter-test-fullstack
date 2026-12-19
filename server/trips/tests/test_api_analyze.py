@@ -1,6 +1,7 @@
 """HTTP-level tests for POST /api/analyze/ (fake provider clients, no network)."""
 
 import json
+import re
 
 import pytest
 from rest_framework.test import APIClient
@@ -75,6 +76,12 @@ def test_success_response_shape(install):
     assert cp["eta"] == "2026-12-21T08:30:00Z"
     assert cp["risk"]["level"] == "LOW" and cp["risk"]["load_escalated"] is False
     assert cp["weather"] == {"wind_mph": 5.0, "rain_in_per_hr": 0.0, "snow_in_per_hr": 0.0}
+
+
+def test_etas_are_whole_seconds_even_when_the_maths_gives_fractions(install):
+    install(mapbox=FakeMapbox([make_route(100, 2.0001)]))  # 7200.36 s: checkpoint times are not whole seconds
+    etas = [c["eta"] for c in post(payload()).json()["routes"][0]["checkpoints"]]
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", eta) for eta in etas)
 
 
 def test_geometry_is_geojson_order_lon_then_lat(install):

@@ -1,0 +1,23 @@
+.group {
+  display: flex;
+  height: 36px;
+  border: 1px solid var(--field-line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.option,
+.selected {
+  flex: 1;
+  border: 0;
+  font-size: 13px;
+  cursor: pointer;
+}
+.option {
+  background: var(--surface);
+  color: var(--ink);
+}
+.selected {
+  background: var(--blue-tint);
+  color: var(--blue);
+  font-weight: 600;
+}

@@ -148,7 +148,8 @@ def _checkpoint_to_dict(c: CheckpointResult) -> dict:
         "lat": round(cp.coordinate.lat, 5),
         "lon": round(cp.coordinate.lon, 5),
         "distance_miles": round(cp.distance_miles, 1),
-        "eta": cp.eta.isoformat().replace("+00:00", "Z"),
+        # Whole seconds: browsers differ on parsing more than 3 fractional digits.
+        "eta": cp.eta.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
         "weather": None
         if c.weather is None
         else {
