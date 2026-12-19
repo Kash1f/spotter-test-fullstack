@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as trips from './api/trips'
@@ -116,5 +116,64 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Compare routes' }))
     await screen.findByRole('region', { name: /recommended/i })
     expect(map().selectedRouteIndex).toBe(0)
+  })
+
+  it('starts the slider at hour 0, enables it with results, and the map gets the heat for that hour', async () => {
+    const data = realResponse()
+    data.routes[0].checkpoints[2].risk_by_hour = '0'.repeat(9) + '3' + '0'.repeat(39) // Severe at hour 9
+    analyzeTrip.mockResolvedValue(data)
+    const user = userEvent.setup()
+    render(<App />)
+    expect((screen.getByRole('slider') as HTMLInputElement).disabled).toBe(true)
+    await fillAndSubmit(user)
+    await screen.findByRole('region', { name: /recommended/i })
+
+    const slider = screen.getByRole('slider') as HTMLInputElement
+    expect(slider.disabled).toBe(false)
+    expect(slider.value).toBe('0')
+    expect(map().heat?.features).toHaveLength(0)
+
+    fireEvent.change(slider, { target: { value: '9' } })
+    await waitFor(() => expect(map().heat?.features).toHaveLength(1))
+    expect(map().heat?.features[0].properties.weight).toBe(0.75)
+    expect(map().heatmapOn).toBe(true)
+  })
+
+  it('turns the heatmap off and on with the checkbox', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    const box = screen.getByRole('checkbox', { name: 'Heatmap' }) as HTMLInputElement
+    expect(box.disabled).toBe(true) // nothing to show yet
+    await fillAndSubmit(user)
+    await screen.findByRole('region', { name: /recommended/i })
+    expect(box.disabled).toBe(false)
+    await user.click(box)
+    expect(map().heatmapOn).toBe(false)
+    await user.click(box)
+    expect(map().heatmapOn).toBe(true)
+  })
+
+  it('goes back to hour 0 on a new search', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await screen.findByRole('region', { name: /recommended/i })
+    fireEvent.change(screen.getByRole('slider'), { target: { value: '20' } })
+    expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('20')
+    await user.click(screen.getByRole('button', { name: 'Compare routes' }))
+    await waitFor(() => expect((screen.getByRole('slider') as HTMLInputElement).value).toBe('0'))
+  })
+
+  it('describes the chosen route at the chosen hour in words', async () => {
+    const data = realResponse()
+    for (const c of data.routes[0].checkpoints) c.risk_by_hour = '0'.repeat(49)
+    analyzeTrip.mockResolvedValue(data)
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await screen.findByRole('region', { name: /recommended/i })
+    expect(screen.getByText(/Route A: no checkpoints at High or worse\./)).toBeTruthy()
   })
 })

@@ -22,21 +22,3 @@ export function MapLegend() {
     </ul>
   )
 }
-
-/** Reserved space for the 0-48 hour forecast slider (built in a later step). */
-export function ForecastBar() {
-  return (
-    <section className={styles.forecast} aria-label="Forecast time">
-      <div className={styles.forecastHead}>
-        <span className={styles.forecastKey}>Forecast</span>
-        <span className={styles.forecastHint}>Available after you compare routes</span>
-      </div>
-      <input type="range" min={0} max={48} value={0} disabled readOnly aria-label="Forecast hour after departure" />
-      <div className={styles.ticks} aria-hidden="true">
-        <span>Departure</span>
-        <span>+24 h</span>
-        <span>+48 h</span>
-      </div>
-    </section>
-  )
-}

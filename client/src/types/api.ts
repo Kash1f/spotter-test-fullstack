@@ -63,6 +63,11 @@ export interface Checkpoint {
   weather: WeatherSample | null
   /** null whenever weather is null. */
   risk: CheckpointRisk | null
+  /**
+   * Heatmap data: one character per forecast hour from `heatmap_start`.
+   * '0'-'4' = risk level (LOW..NO_TRAVEL), '-' = no forecast for that hour.
+   */
+  risk_by_hour: string
 }
 
 export interface RouteMetrics {
@@ -94,6 +99,10 @@ export interface AnalyzeResponse {
   recommended_index: number
   recommended_has_no_travel: boolean
   routing_profile: string
+  /** UTC time that heatmap hour 0 refers to (the departure hour). */
+  heatmap_start: string
+  /** Number of forecast hours in every `risk_by_hour` (49: hour 0 to 48). */
+  heatmap_hours: number
   warnings: string[]
   routes: Route[]
 }

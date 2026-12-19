@@ -14,6 +14,25 @@ function shifted(route: Route, deltaLon: number, deltaLat: number): Route {
   return copy
 }
 
+/**
+ * A storm that travels along the route over the 48 hours (hour h is centred h/48 of the way along),
+ * strongest at `peak` (a RiskLevel digit, 0-4) and fading one level per ~1.2 checkpoints away.
+ * The last 4 hours have no forecast, so the "unknown" case shows too.
+ */
+function stormPattern(checkpointIndex: number, checkpointCount: number, peak: number, hours: number): string {
+  let out = ''
+  for (let h = 0; h < hours; h++) {
+    if (h >= hours - 4) {
+      out += '-'
+      continue
+    }
+    const center = (h / (hours - 1)) * (checkpointCount - 1)
+    const distance = Math.abs(checkpointIndex - center)
+    out += String(Math.max(0, peak - Math.floor(distance / 1.2)))
+  }
+  return out
+}
+
 export function demoHazard(): { request: AnalyzeRequest; response: AnalyzeResponse } {
   const response = realResponse()
   const [a, b] = response.routes
@@ -49,6 +68,17 @@ export function demoHazard(): { request: AnalyzeRequest; response: AnalyzeRespon
   a.recommended = true
   b.recommended = false
   c.recommended = false
+  const peaks: [Route, number][] = [
+    [a, 3],
+    [b, 4],
+    [c, 2],
+  ]
+  for (const [route, peak] of peaks) {
+    route.checkpoints = route.checkpoints.map((cp, i, all) => ({
+      ...cp,
+      risk_by_hour: stormPattern(i, all.length, peak, response.heatmap_hours),
+    }))
+  }
   response.routes = [a, b, c]
   response.recommended_index = a.index
   response.warnings = [] // the page itself shows a "Demo data" notice

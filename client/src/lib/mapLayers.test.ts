@@ -2,8 +2,9 @@ import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec'
 import type { StyleSpecification } from 'maplibre-gl'
 import { describe, expect, it } from 'vitest'
 import { ICON_NAMES } from './mapIcons'
+import { heatmapPoints } from './heatmap'
 import { checkpointPoints, routeLines } from './mapData'
-import { CHECKPOINT_LAYERS, ROUTE_LAYERS, SELECTED_LAYERS } from './mapLayers'
+import { CHECKPOINT_LAYERS, HEATMAP_LAYERS, ROUTE_LAYERS, SELECTED_LAYERS } from './mapLayers'
 import { realResponse } from '../test/fixtures'
 
 const data = realResponse()
@@ -17,11 +18,13 @@ function styleWith(): StyleSpecification {
       routes: { type: 'geojson', data: routeLines(data.routes, 0) as never },
       checkpoints: { type: 'geojson', data: checkpointPoints(data.routes) as never },
       selected: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      heat: { type: 'geojson', data: heatmapPoints(data.routes, 0) as never },
     },
     layers: [
       ...withSource('routes', ROUTE_LAYERS),
       ...withSource('checkpoints', CHECKPOINT_LAYERS),
       ...withSource('selected', SELECTED_LAYERS),
+      ...withSource('heat', HEATMAP_LAYERS),
     ] as never,
   }
 }
@@ -32,8 +35,13 @@ describe('map layers', () => {
     expect(errors.map((e) => e.message)).toEqual([])
   })
 
+  it('draw the heatmap from the "weight" property that heatmapPoints sets', () => {
+    const heat = HEATMAP_LAYERS[0]
+    expect((heat.paint as Record<string, unknown>)['heatmap-weight']).toEqual(['get', 'weight'])
+  })
+
   it('have unique ids', () => {
-    const ids = [...ROUTE_LAYERS, ...CHECKPOINT_LAYERS, ...SELECTED_LAYERS].map((l) => l.id)
+    const ids = [...ROUTE_LAYERS, ...CHECKPOINT_LAYERS, ...SELECTED_LAYERS, ...HEATMAP_LAYERS].map((l) => l.id)
     expect(new Set(ids).size).toBe(ids.length)
   })
 

@@ -6,10 +6,12 @@ import { setWorkerUrl, type StyleSpecification } from 'maplibre-gl'
 // emit it, and we tell MapLibre where it is.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { CHECKPOINT_LAYERS, ROUTE_LAYERS, SELECTED_LAYERS } from '../lib/mapLayers'
+import { CHECKPOINT_LAYERS, HEATMAP_LAYERS, ROUTE_LAYERS, SELECTED_LAYERS } from '../lib/mapLayers'
 import { ICON_NAMES, ICON_PIXEL_RATIO, drawRiskIcon } from '../lib/mapIcons'
+import type { HeatFeature } from '../lib/heatmap'
 import {
   checkpointPoints,
+  type FeatureCollection,
   midpointOf,
   requestBounds,
   routeLines,
@@ -37,6 +39,8 @@ const PLAIN_STYLE: StyleSpecification = {
 
 const START_VIEW = { longitude: -98, latitude: 39, zoom: 3.4 }
 
+const EMPTY_HEAT: FeatureCollection<HeatFeature> = { type: 'FeatureCollection', features: [] }
+
 export interface RouteMapProps {
   routes: Route[]
   /** The trip being shown: its endpoints are drawn, and it frames the map while results load. */
@@ -45,6 +49,9 @@ export interface RouteMapProps {
   selection: Selection | null
   /** The open checkpoint card, with where to anchor it. Null = none. */
   popup: { details: Details; at: LonLat } | null
+  /** Points that glow at the chosen forecast hour; null or empty = nothing drawn. */
+  heat: FeatureCollection<HeatFeature> | null
+  heatmapOn: boolean
   onSelectRoute: (routeIndex: number) => void
   onSelectCheckpoint: (selection: Selection | null) => void
 }
@@ -55,6 +62,8 @@ export default function RouteMap({
   selectedRouteIndex,
   selection,
   popup,
+  heat,
+  heatmapOn,
   onSelectRoute,
   onSelectCheckpoint,
 }: RouteMapProps) {
@@ -136,6 +145,12 @@ export default function RouteMap({
       >
         {ready ? (
           <>
+            {/* First, so the glow sits under the route lines and markers. */}
+            <Source id="heat" type="geojson" data={heat ?? EMPTY_HEAT}>
+              {HEATMAP_LAYERS.map((layer) => (
+                <Layer key={layer.id} {...layer} layout={{ visibility: heatmapOn ? 'visible' : 'none' }} />
+              ))}
+            </Source>
             <Source id="routes" type="geojson" data={lines}>
               {ROUTE_LAYERS.map((layer) => (
                 <Layer key={layer.id} {...layer} />

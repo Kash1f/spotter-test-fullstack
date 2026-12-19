@@ -5,7 +5,7 @@
 .zoom {
   position: absolute;
   right: 16px;
-  top: 16px;
+  top: 60px;
   display: flex;
   flex-direction: column;
   background: var(--surface);

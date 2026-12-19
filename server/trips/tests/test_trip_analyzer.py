@@ -1,6 +1,6 @@
 """Orchestrator tests with fake clients (no network)."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import pytest
 
@@ -66,7 +66,8 @@ def test_one_weather_request_covers_every_checkpoint_of_every_route():
     call = weather.calls[0]
     assert len(call["points"]) == 10  # 5 checkpoints x 2 routes
     assert call["start"] == DEPART
-    assert call["end"] == DEPART.replace(hour=11)  # the slower route arrives 3 h later
+    # the window also covers the heatmap's 49 hours (hour 0 to 48), which is longer than this 3 h trip
+    assert call["end"] == DEPART + timedelta(hours=48)
 
 
 def test_eta_hour_decides_the_weather_each_checkpoint_gets():
@@ -170,3 +171,67 @@ def test_provider_errors_propagate_unchanged():
 def test_wrong_number_of_weather_series_is_an_error_not_a_silent_shift():
     with pytest.raises(ValueError):
         run([make_route()], wrong_length=True)
+
+
+# ---- heatmap data (risk for each forecast hour, from departure) ----------------------------
+
+def test_every_checkpoint_gets_a_49_hour_risk_string_and_the_result_says_where_hour_zero_is():
+    result, _, _ = run([make_route()])
+    assert result.heatmap_start == DEPART
+    for c in result.routes[0].checkpoints:
+        assert len(c.risk_by_hour) == 49
+        assert set(c.risk_by_hour) == {"0"}  # calm all the time
+
+
+def test_hour_zero_starts_at_the_departure_hour_rounded_like_the_markers_do():
+    # 08:40 rounds to the 09:00 forecast hour (:30 rounds up), so hour 0 is 09:00
+    late = TripRequest(Coordinate(30.0, -100.0), Coordinate(31.5, -100.0), DEPART.replace(minute=40), 20_000, 25)
+    result = analyze(late, FakeMapbox([make_route()]), FakeWeather(calm))
+    assert result.heatmap_start == DEPART.replace(hour=9)
+
+
+def test_a_storm_in_one_hour_shows_in_that_hour_only():
+    def storm_at_hour_5(coordinate, hour):
+        wind = 50 if hour == DEPART + timedelta(hours=5) else 5
+        return WeatherSample(wind_mph=wind, rain_in_per_hr=0, snow_in_per_hr=0)
+
+    result, _, _ = run([make_route()], sample_for=storm_at_hour_5, load_lb=10_000)
+    pattern = result.routes[0].checkpoints[0].risk_by_hour
+    assert pattern[5] == str(int(RiskLevel.SEVERE))  # 50 mph, light load: Severe
+    assert pattern.replace(pattern[5], "", 1) == "0" * 48
+
+
+def test_the_load_rules_apply_to_the_hourly_risk_too():
+    def wind_41(coordinate, hour):
+        return WeatherSample(wind_mph=41, rain_in_per_hr=0, snow_in_per_hr=0)
+
+    light, _, _ = run([make_route()], sample_for=wind_41, load_lb=20_000)
+    heavy, _, _ = run([make_route()], sample_for=wind_41, load_lb=45_000)
+    assert set(light.routes[0].checkpoints[0].risk_by_hour) == {str(int(RiskLevel.HIGH))}
+    assert set(heavy.routes[0].checkpoints[0].risk_by_hour) == {str(int(RiskLevel.SEVERE))}  # over 40,000 lb
+
+
+def test_hour_zero_matches_the_departure_checkpoints_own_level():
+    def varied(coordinate, hour):
+        return WeatherSample(wind_mph=5 + 4 * (hour.hour % 6), rain_in_per_hr=0, snow_in_per_hr=0)
+
+    result, _, _ = run([make_route()], sample_for=varied)
+    first = result.routes[0].checkpoints[0]
+    assert first.risk_by_hour[0] == str(int(first.risk.level))
+
+
+def test_hours_without_a_forecast_are_unknown_never_low():
+    def only_first_ten_hours(coordinate, hour):
+        if hour >= DEPART + timedelta(hours=10):
+            return None
+        return WeatherSample(wind_mph=5, rain_in_per_hr=0, snow_in_per_hr=0)
+
+    result, _, _ = run([make_route()], sample_for=only_first_ten_hours)
+    pattern = result.routes[0].checkpoints[0].risk_by_hour
+    assert pattern[:10] == "0" * 10
+    assert set(pattern[10:]) == {"-"}
+
+
+def test_no_forecast_at_all_gives_an_all_unknown_string():
+    result, _, _ = run([make_route()], sample_for=lambda c, h: None)
+    assert set(result.routes[0].checkpoints[0].risk_by_hour) == {"-"}

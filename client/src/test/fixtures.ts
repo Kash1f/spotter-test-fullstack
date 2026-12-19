@@ -1,10 +1,11 @@
 import type { AnalyzeRequest, AnalyzeResponse, Checkpoint, CheckpointRisk, RiskLevelName, Route } from '../types/api'
-import raw from './fixtures/analyze-dallas-denver.json'
+import raw from './fixtures/analyze-heatmap.json'
 
-// `analyze-dallas-denver.json` is a REAL response from POST /api/analyze/ (Dallas to Denver,
-// 45,000 lb, 25 mi interval, captured 2026-12-19 with one Mapbox request; ETAs trimmed to
-// whole seconds to match the backend's current output). The real forecast was calm, so every
-// checkpoint is LOW. The helpers below build hazardous and unknown variants of it.
+// `analyze-heatmap.json` is built from REAL data: the route geometry, distances and durations of
+// `analyze-dallas-denver.json` (a real Mapbox response, captured 2026-12-19 with one Mapbox request)
+// run through the real backend pipeline with the LIVE Open-Meteo forecast (2026-12-19), so it
+// includes the real 49-hour `risk_by_hour` data. The forecast was calm (almost every hour is LOW).
+// The helpers below build hazardous and unknown variants of it.
 
 export const realRequest = raw.request as unknown as AnalyzeRequest
 

@@ -10,6 +10,35 @@ const INK = '#20242a'
 const BLUE = '#1f5fa8'
 const ROUND = { 'line-cap': 'round', 'line-join': 'round' } as const
 
+/**
+ * The heatmap: source "heat", drawn under everything else. Weight is how dangerous a checkpoint is at the
+ * chosen forecast hour (0 = Low and never drawn, 1 = No Travel). The exact level of each checkpoint is
+ * still shown by the shape markers on top; the glow shows where danger is concentrated.
+ */
+export const HEATMAP_LAYERS: OurLayer[] = [
+  {
+    id: 'heat',
+    type: 'heatmap',
+    paint: {
+      'heatmap-weight': ['get', 'weight'],
+      'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 3, 1.1, 9, 2.2],
+      'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 3, 20, 6, 45, 9, 80],
+      'heatmap-opacity': 0.8,
+      'heatmap-color': [
+        'interpolate',
+        ['linear'],
+        ['heatmap-density'],
+        0, 'rgba(227,179,65,0)',
+        0.1, 'rgba(227,179,65,0.4)',
+        0.35, 'rgba(227,150,50,0.65)',
+        0.6, 'rgba(217,100,31,0.75)',
+        0.8, 'rgba(179,38,46,0.8)',
+        1, 'rgba(110,15,22,0.9)',
+      ],
+    },
+  },
+]
+
 /** Which source each layer reads from. */
 export const ROUTE_LAYERS: OurLayer[] = [
   {

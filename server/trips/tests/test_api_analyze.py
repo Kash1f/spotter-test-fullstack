@@ -62,7 +62,11 @@ def test_success_response_shape(install):
     assert response.status_code == 200
     data = response.json()
 
-    assert set(data) == {"recommended_index", "recommended_has_no_travel", "routing_profile", "warnings", "routes"}
+    assert set(data) == {
+        "recommended_index", "recommended_has_no_travel", "routing_profile", "warnings", "routes",
+        "heatmap_start", "heatmap_hours",
+    }
+    assert data["heatmap_start"] == "2026-12-21T08:00:00Z" and data["heatmap_hours"] == 49
     assert len(data["routes"]) == 2
     route = data["routes"][0]
     assert set(route) == {
@@ -72,7 +76,8 @@ def test_success_response_shape(install):
         "no_travel_miles", "severe_miles", "high_miles", "avg_risk", "unknown_miles", "weather_coverage",
     }
     cp = route["checkpoints"][1]
-    assert set(cp) == {"index", "lat", "lon", "distance_miles", "eta", "weather", "risk"}
+    assert set(cp) == {"index", "lat", "lon", "distance_miles", "eta", "risk_by_hour", "weather", "risk"}
+    assert len(cp["risk_by_hour"]) == data["heatmap_hours"] and set(cp["risk_by_hour"]) <= set("01234-")
     assert cp["eta"] == "2026-12-21T08:30:00Z"
     assert cp["risk"]["level"] == "LOW" and cp["risk"]["load_escalated"] is False
     assert cp["weather"] == {"wind_mph": 5.0, "rain_in_per_hr": 0.0, "snow_in_per_hr": 0.0}

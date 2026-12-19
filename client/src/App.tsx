@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from './components/Button'
-import { ForecastBar } from './components/MapLegendBar'
+import { ForecastSlider } from './components/ForecastSlider'
 import { MapPanel } from './components/MapPanel'
 import { Notice } from './components/Notice'
 import { ResultsPanel } from './components/ResultsPanel'
 import { TripForm } from './components/TripForm'
 import { useAnalysis } from './hooks/useAnalysis'
 import { useMediaQuery } from './hooks/useMediaQuery'
+import { clampHour, describeHourSummary, heatmapPoints, summarizeHour } from './lib/heatmap'
 import { findCheckpoint, type Selection } from './lib/mapData'
+import { routeLetter } from './lib/routes'
 import { describeCheckpoint } from './lib/popup'
 import type { AnalyzeRequest, Route } from './types/api'
 import styles from './App.module.css'
@@ -20,6 +22,8 @@ export default function App() {
   const [chosenRoute, setChosenRoute] = useState<number | null>(null)
   const [selection, setSelection] = useState<Selection | null>(null)
   const [demo, setDemo] = useState(false)
+  const [hour, setHour] = useState(0)
+  const [heatmapOn, setHeatmapOn] = useState(true)
   const formRef = useRef<HTMLFormElement>(null)
   const narrow = useMediaQuery('(max-width: 900px)')
 
@@ -39,6 +43,7 @@ export default function App() {
     setChosenRoute(null)
     setSelection(null)
     setDemo(false)
+    setHour(0)
   }
 
   function submit(request: AnalyzeRequest) {
@@ -74,6 +79,17 @@ export default function App() {
     () => (found && lastRequest ? describeCheckpoint(found.route, found.checkpoint, lastRequest.load_lb) : null),
     [found, lastRequest],
   )
+
+  // The slider is local and instant. The heatmap data is rebuilt for the chosen hour; the deferred
+  // value lets React keep the slider itself responsive while the map catches up.
+  const totalHours = data?.heatmap_hours ?? 49
+  const safeHour = clampHour(hour, totalHours)
+  const mapHour = useDeferredValue(safeHour)
+  const heat = useMemo(() => (data ? heatmapPoints(data.routes, mapHour) : null), [data, mapHour])
+  const hourSummary = useMemo(() => {
+    const route = data?.routes.find((r) => r.index === selectedRouteIndex)
+    return data && route ? describeHourSummary(routeLetter(route.index), summarizeHour(route.checkpoints, safeHour)) : null
+  }, [data, selectedRouteIndex, safeHour])
 
   function selectCheckpoint(next: Selection | null) {
     setSelection(next)
@@ -130,6 +146,10 @@ export default function App() {
         <main className={styles.main}>
           <MapPanel
             loading={state.status === 'loading'}
+            hasResult={data !== null}
+            heat={heat}
+            heatmapOn={heatmapOn}
+            onHeatmapChange={setHeatmapOn}
             routes={routes}
             request={lastRequest}
             selectedRouteIndex={selectedRouteIndex}
@@ -141,7 +161,13 @@ export default function App() {
             }}
             onSelectCheckpoint={selectCheckpoint}
           />
-          <ForecastBar />
+          <ForecastSlider
+            start={data?.heatmap_start ?? null}
+            totalHours={totalHours}
+            hour={safeHour}
+            onChange={setHour}
+            summary={hourSummary}
+          />
         </main>
       </div>
     </div>

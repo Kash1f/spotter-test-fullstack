@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_datetime
 from rest_framework import serializers
 
 from .domain.geo import haversine_miles
+from .domain.heatmap import HEATMAP_HOURS
 from .domain.models import Coordinate, Place
 from .services.trip_analyzer import AnalysisResult, CheckpointResult, RouteResult, TripRequest
 
@@ -114,6 +115,9 @@ def result_to_dict(result: AnalysisResult) -> dict:
         "recommended_index": result.recommended_index,
         "recommended_has_no_travel": result.recommended_has_no_travel,
         "routing_profile": "mapbox/driving",
+        # Heatmap hour 0 refers to this UTC hour; hour k is k hours later (0..heatmap_hours-1).
+        "heatmap_start": result.heatmap_start.isoformat().replace("+00:00", "Z"),
+        "heatmap_hours": HEATMAP_HOURS,
         "warnings": result.warnings,
         "routes": [_route_to_dict(r) for r in result.routes],
     }
@@ -150,6 +154,8 @@ def _checkpoint_to_dict(c: CheckpointResult) -> dict:
         "distance_miles": round(cp.distance_miles, 1),
         # Whole seconds: browsers differ on parsing more than 3 fractional digits.
         "eta": cp.eta.replace(microsecond=0).isoformat().replace("+00:00", "Z"),
+        # One character per forecast hour: 0-4 risk level, "-" = no forecast (see domain/heatmap.py).
+        "risk_by_hour": c.risk_by_hour,
         "weather": None
         if c.weather is None
         else {

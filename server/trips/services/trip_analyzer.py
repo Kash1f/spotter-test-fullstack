@@ -11,16 +11,17 @@ way to `unknown_miles`; it is never turned into Low.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from ..domain.checkpoints import generate_checkpoints
+from ..domain.heatmap import HEATMAP_HOURS, risk_by_hour
 from ..domain.metrics import compute_route_metrics
 from ..domain.models import Checkpoint, CheckpointRisk, Coordinate, Route, RouteMetrics, WeatherSample
 from ..domain.ranking import rank_routes
 from ..domain.risk import classify_checkpoint
 from ..domain.simplify import simplify_polyline
-from ..domain.weather_lookup import pick_sample
+from ..domain.weather_lookup import nearest_hour_utc, pick_sample
 
 DEFAULT_SIMPLIFY_TOLERANCE_MILES = 0.06  # about 100 m: invisible on a map, far fewer points
 EXPECTED_ROUTES = 3
@@ -40,6 +41,7 @@ class CheckpointResult:
     checkpoint: Checkpoint
     weather: Optional[WeatherSample]  # None = no forecast for that hour
     risk: Optional[CheckpointRisk]  # None whenever weather is None
+    risk_by_hour: str  # heatmap data: one character per forecast hour (see domain/heatmap.py)
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,7 @@ class AnalysisResult:
     recommended_index: int
     recommended_has_no_travel: bool
     warnings: list[str]
+    heatmap_start: datetime  # UTC whole hour that heatmap hour 0 refers to
 
 
 def analyze(
@@ -72,7 +75,12 @@ def analyze(
     routes = mapbox.get_routes(request.origin, request.destination, request.load_lb)
 
     checkpoint_lists = [generate_checkpoints(r, request.departure, request.interval_miles) for r in routes]
-    samples = _weather_for(checkpoint_lists, weather)
+    heatmap_start = nearest_hour_utc(request.departure)  # hour 0 = the hour the first checkpoint's forecast uses
+    series_lists = _series_for(checkpoint_lists, weather, heatmap_start)
+    samples = [
+        [pick_sample(series, cp.eta) for series, cp in zip(route_series, checkpoints)]
+        for route_series, checkpoints in zip(series_lists, checkpoint_lists)
+    ]
 
     checkpoint_results: list[list[CheckpointResult]] = []
     metrics: list[RouteMetrics] = []
@@ -82,8 +90,9 @@ def analyze(
                 checkpoint=cp,
                 weather=sample,
                 risk=classify_checkpoint(sample, request.load_lb) if sample is not None else None,
+                risk_by_hour=risk_by_hour(series, heatmap_start, request.load_lb),
             )
-            for cp, sample in zip(checkpoints, route_samples)
+            for cp, sample, series in zip(checkpoints, route_samples, series_lists[i])
         ]
         checkpoint_results.append(results)
         metrics.append(
@@ -115,24 +124,28 @@ def analyze(
         recommended_index=ranking.recommended_index,
         recommended_has_no_travel=ranking.recommended_has_no_travel,
         warnings=_warnings(route_results, ranking.recommended_has_no_travel),
+        heatmap_start=heatmap_start,
     )
 
 
-def _weather_for(checkpoint_lists: list[list[Checkpoint]], weather: Any) -> list[list[Optional[WeatherSample]]]:
-    """One weather request for every checkpoint of every route, then match by ETA hour."""
+def _series_for(checkpoint_lists: list[list[Checkpoint]], weather: Any, heatmap_start: datetime) -> list[list[Any]]:
+    """One weather request for every checkpoint of every route; hourly series per checkpoint.
+
+    The window covers the whole trip (every ETA) AND the heatmap's hours
+    (hour 0 to hour 48 from departure), so the same data serves both the
+    ETA-based markers and the slider, with no extra requests.
+    """
     flat = [cp for checkpoints in checkpoint_lists for cp in checkpoints]
-    series = weather.fetch_hourly(
-        [cp.coordinate for cp in flat],
-        min(cp.eta for cp in flat),
-        max(cp.eta for cp in flat),
-    )
+    start = min(min(cp.eta for cp in flat), heatmap_start)
+    end = max(max(cp.eta for cp in flat), heatmap_start + timedelta(hours=HEATMAP_HOURS - 1))
+    series = weather.fetch_hourly([cp.coordinate for cp in flat], start, end)
     if len(series) != len(flat):
         raise ValueError("weather client returned the wrong number of series")
 
-    result: list[list[Optional[WeatherSample]]] = []
+    result: list[list[Any]] = []
     cursor = 0
     for checkpoints in checkpoint_lists:
-        result.append([pick_sample(series[cursor + k], cp.eta) for k, cp in enumerate(checkpoints)])
+        result.append(series[cursor : cursor + len(checkpoints)])
         cursor += len(checkpoints)
     return result
 
