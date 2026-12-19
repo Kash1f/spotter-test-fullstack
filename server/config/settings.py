@@ -9,6 +9,7 @@ Design notes:
   hardcoded here.
 """
 
+import importlib.util
 import os
 from pathlib import Path
 
@@ -54,7 +55,20 @@ MIDDLEWARE = [
 ]
 
 # Only the Swagger page (/api/docs/) uses a template, and it ships inside drf-spectacular.
-TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},  # the debug toolbar needs it
+    }
+]
+
+# Django Debug Toolbar: development only. It switches on only when DEBUG is true AND the package is
+# installed (requirements-dev.txt), so production images, which skip that file, never load it.
+if DEBUG and importlib.util.find_spec("debug_toolbar"):
+    INSTALLED_APPS += ["debug_toolbar"]
+    MIDDLEWARE.insert(1, "debug_toolbar.middleware.DebugToolbarMiddleware")
+    INTERNAL_IPS = ["127.0.0.1"]
 
 ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"

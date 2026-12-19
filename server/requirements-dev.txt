@@ -1,0 +1,3 @@
+# Extra packages for local development only. The Docker image installs requirements.txt alone.
+-r requirements.txt
+django-debug-toolbar==9.0.0
