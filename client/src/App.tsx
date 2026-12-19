@@ -100,7 +100,7 @@ export default function App() {
   return (
     <div className={styles.app}>
       <header className={styles.header}>
-        <h1 className={lastRequest && collapsed ? `${styles.brand} ${styles.brandWithSummary}` : styles.brand}>Spotter</h1>
+        <h1 className={lastRequest && collapsed ? `${styles.brand} ${styles.brandWithSummary}` : styles.brand}>Route Guard</h1>
         {lastRequest && collapsed ? (
           <div className={styles.summary}>
             <div className={styles.summaryText}>
