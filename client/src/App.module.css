@@ -74,12 +74,13 @@
     display: none;
   }
   .body {
-    flex-direction: column-reverse;
+    flex-direction: column;
     overflow-y: auto;
   }
   .main {
+    order: -1; /* map above the details (not column-reverse, which starts the scroll at the bottom) */
     flex: none;
-    height: 360px;
+    height: 460px;
   }
   .sidebar {
     width: auto;

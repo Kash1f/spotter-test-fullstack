@@ -5,24 +5,21 @@ import styles from './MapArea.module.css'
 
 const LEGEND: RiskLevelName[] = ['LOW', 'MODERATE', 'HIGH', 'SEVERE', 'NO_TRAVEL']
 
-/** Reserved space for the route map (built in a later step). The legend is already final. */
-export function MapSlot() {
+/** The risk key shown over the map. */
+export function MapLegend() {
   return (
-    <div className={styles.map}>
-      <p className={styles.placeholder}>The route map appears here.</p>
-      <ul className={styles.legend} aria-label="Risk legend">
-        {LEGEND.map((level) => (
-          <li key={level} className={styles.legendItem}>
-            <RiskIcon kind={level} size={13} />
-            {level === 'NO_TRAVEL' ? 'No Travel' : RISK_LABEL[level]}
-          </li>
-        ))}
-        <li className={styles.legendItem}>
-          <RiskIcon kind="UNKNOWN" size={13} />
-          No forecast
+    <ul className={styles.legend} aria-label="Risk legend">
+      {LEGEND.map((level) => (
+        <li key={level} className={styles.legendItem}>
+          <RiskIcon kind={level} size={13} />
+          {level === 'NO_TRAVEL' ? 'No Travel' : RISK_LABEL[level]}
         </li>
-      </ul>
-    </div>
+      ))}
+      <li className={styles.legendItem}>
+        <RiskIcon kind="UNKNOWN" size={13} />
+        No forecast
+      </li>
+    </ul>
   )
 }
 

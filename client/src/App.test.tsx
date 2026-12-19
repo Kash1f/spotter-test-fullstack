@@ -4,10 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import * as trips from './api/trips'
 import { ApiError } from './api/client'
 import App from './App'
+import type { RouteMapProps } from './components/RouteMap'
 import { realResponse } from './test/fixtures'
 import type { Place } from './types/api'
 
 vi.mock('./api/trips')
+
+// jsdom has no WebGL, so the real map is replaced by a stub that records what App hands it.
+const mapProps = vi.hoisted(() => ({ current: null as null | Record<string, unknown> }))
+vi.mock('./components/RouteMap', () => ({
+  default: (props: Record<string, unknown>) => {
+    mapProps.current = props
+    return <div data-testid="map" />
+  },
+}))
 const searchPlaces = vi.mocked(trips.searchPlaces)
 const analyzeTrip = vi.mocked(trips.analyzeTrip)
 
@@ -30,6 +40,8 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
   await user.type(screen.getByLabelText('Load (lb)'), '42000')
   await user.click(screen.getByRole('button', { name: 'Compare routes' }))
 }
+
+const map = () => mapProps.current as unknown as RouteMapProps
 
 describe('App', () => {
   it('starts idle with the form and the map area', () => {
@@ -62,5 +74,47 @@ describe('App', () => {
     expect(await screen.findByRole('region', { name: /recommended/i })).toBeTruthy()
     expect(analyzeTrip).toHaveBeenCalledTimes(2)
     expect(analyzeTrip.mock.calls[1][0]).toEqual(analyzeTrip.mock.calls[0][0])
+  })
+
+  it('hands the routes to the map and starts with the recommended route selected', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await screen.findByRole('region', { name: /recommended/i })
+    expect(map().routes).toHaveLength(2)
+    expect(map().selectedRouteIndex).toBe(0)
+    expect(map().popup).toBeNull()
+  })
+
+  it('selecting another route in the list changes the route shown on the map', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await user.click(await screen.findByRole('button', { name: 'Show Route B on the map' }))
+    expect(map().selectedRouteIndex).toBe(1)
+  })
+
+  it('choosing a checkpoint in the list opens its card on the map and selects its route', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await user.click(await screen.findByText(/Checkpoints for Route A/))
+    await user.click(screen.getByRole('button', { name: /^Mile 75(?!\d)/ }))
+    expect(map().selection).toEqual({ routeIndex: 0, checkpointIndex: 3 })
+    expect(map().popup?.details.title).toBe('Mile 75 · Route A')
+  })
+
+  it('forgets the selection when a new search is made', async () => {
+    analyzeTrip.mockResolvedValue(realResponse())
+    const user = userEvent.setup()
+    render(<App />)
+    await fillAndSubmit(user)
+    await user.click(await screen.findByRole('button', { name: 'Show Route B on the map' }))
+    await user.click(screen.getByRole('button', { name: 'Compare routes' }))
+    await screen.findByRole('region', { name: /recommended/i })
+    expect(map().selectedRouteIndex).toBe(0)
   })
 })

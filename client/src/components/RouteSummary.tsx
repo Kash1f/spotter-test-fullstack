@@ -20,7 +20,15 @@ function AverageRisk({ route }: { route: Route }) {
 }
 
 /** The best route: headline numbers, the reason it won, and the four key measures. */
-export function RecommendedCard({ route, data }: { route: Route; data: AnalyzeResponse }) {
+interface CardProps {
+  route: Route
+  data: AnalyzeResponse
+  /** This route is the one drawn emphasised on the map. */
+  selected: boolean
+  onSelect: (routeIndex: number) => void
+}
+
+export function RecommendedCard({ route, data, selected, onSelect }: CardProps) {
   const m = route.metrics
   const unscored = miles(m.unknown_miles)
   return (
@@ -28,6 +36,13 @@ export function RecommendedCard({ route, data }: { route: Route; data: AnalyzeRe
       <div className={styles.head}>
         <span className={styles.badgeFilled}>{routeLetter(route.index)}</span>
         <span className={styles.recommended}>Recommended</span>
+        {selected ? (
+          <span className={styles.showing}>Showing on map</span>
+        ) : (
+          <button type="button" className={styles.showButton} onClick={() => onSelect(route.index)}>
+            Show on map
+          </button>
+        )}
       </div>
       <h2 className={styles.headline}>
         {plural(miles(m.severe_miles), 'Severe mile')}, {plural(miles(m.high_miles), 'High mile')}
@@ -70,10 +85,25 @@ export function RecommendedCard({ route, data }: { route: Route; data: AnalyzeRe
 }
 
 /** One line-up entry for a route that is not the recommendation. */
-export function RouteRow({ route }: { route: Route }) {
+export function RouteRow({
+  route,
+  selected,
+  onSelect,
+}: {
+  route: Route
+  selected: boolean
+  onSelect: (routeIndex: number) => void
+}) {
   const m = route.metrics
   return (
-    <li className={styles.row}>
+    <li>
+      <button
+        type="button"
+        className={selected ? styles.rowSelected : styles.row}
+        aria-pressed={selected}
+        aria-label={`Show Route ${routeLetter(route.index)} on the map`}
+        onClick={() => onSelect(route.index)}
+      >
       <div className={styles.rowHead}>
         <span className={styles.badgeOutline}>{routeLetter(route.index)}</span>
         <span className={styles.rowName}>Route {routeLetter(route.index)}</span>
@@ -89,6 +119,7 @@ export function RouteRow({ route }: { route: Route }) {
         {m.avg_risk === null ? 'No forecast' : `Avg ${m.avg_risk.toFixed(2)}`}
         {m.unknown_miles >= 0.5 ? ` · ${miles(m.unknown_miles)} mi unscored` : ''}
       </div>
+      </button>
     </li>
   )
 }

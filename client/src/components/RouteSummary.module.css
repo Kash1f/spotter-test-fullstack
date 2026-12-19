@@ -71,9 +71,38 @@
   color: var(--ink-muted);
   margin-top: 1px;
 }
-.row {
-  padding: 12px 0;
+.row,
+.rowSelected {
+  display: block;
+  width: 100%;
+  padding: 12px 8px;
+  margin: 0;
+  border: 0;
   border-top: 1px solid var(--line-soft);
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.rowSelected {
+  background: #f7f6f3;
+  border-radius: var(--radius);
+}
+.showing {
+  margin-left: auto;
+  color: var(--ink-muted);
+}
+.showButton {
+  margin-left: auto;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
 }
 .rowHead {
   display: flex;

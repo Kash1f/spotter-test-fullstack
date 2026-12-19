@@ -62,5 +62,12 @@ export function useAnalysis() {
     dispatch({ type: 'reset' })
   }, [])
 
-  return { state, run, reset }
+  /** Show a ready-made result without a request (the dev-only demo mode). */
+  const inject = useCallback((data: AnalyzeResponse) => {
+    controllerRef.current?.abort()
+    dispatch({ type: 'start' })
+    dispatch({ type: 'succeed', data })
+  }, [])
+
+  return { state, run, reset, inject }
 }

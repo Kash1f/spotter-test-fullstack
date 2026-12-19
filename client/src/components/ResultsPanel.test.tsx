@@ -59,7 +59,9 @@ describe('ResultsPanel', () => {
 
   it('lists other routes in rank order', () => {
     show(success(threeRoutes()))
-    const others = screen.getAllByRole('listitem').map((li) => li.textContent)
+    const others = within(screen.getByRole('list', { name: 'Other routes' }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent)
     expect(others[0]).toContain('Route B')
     expect(others[1]).toContain('Route C')
   })
@@ -90,6 +92,6 @@ describe('ResultsPanel', () => {
     expect(screen.getByText('No route is clear')).toBeTruthy()
     expect(screen.queryByText('Recommended')).toBeNull()
     expect(screen.getByText('Ranked, best first')).toBeTruthy()
-    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    expect(within(screen.getByRole('list', { name: 'Ranked routes' })).getAllByRole('listitem')).toHaveLength(3)
   })
 })

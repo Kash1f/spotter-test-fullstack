@@ -3,6 +3,10 @@ import { routeLetter, routesByRank } from '../lib/routes'
 import type { AnalyzeResponse } from '../types/api'
 import { Button } from './Button'
 import { Notice } from './Notice'
+import type { Selection } from '../lib/mapData'
+import type { CheckpointDetails as Details } from '../lib/popup'
+import { CheckpointDetails } from './CheckpointDetails'
+import { CheckpointList } from './CheckpointList'
 import { RecommendedCard, RouteRow } from './RouteSummary'
 import styles from './ResultsPanel.module.css'
 
@@ -12,9 +16,27 @@ interface ResultsPanelProps {
   onRetry: () => void
   /** Move the user to the form. */
   onEdit: () => void
+  /** The route shown emphasised on the map (null = the recommended one). */
+  selectedRouteIndex?: number | null
+  onSelectRoute?: (routeIndex: number) => void
+  selection?: Selection | null
+  onSelectCheckpoint?: (selection: Selection | null) => void
+  /** Checkpoint card to show inside the panel (narrow screens); null on wide screens. */
+  inlineDetails?: Details | null
 }
 
-export function ResultsPanel({ state, onRetry, onEdit }: ResultsPanelProps) {
+const noop = () => {}
+
+export function ResultsPanel({
+  state,
+  onRetry,
+  onEdit,
+  selectedRouteIndex = null,
+  onSelectRoute = noop,
+  selection = null,
+  onSelectCheckpoint = noop,
+  inlineDetails = null,
+}: ResultsPanelProps) {
   switch (state.status) {
     case 'idle':
       return (
@@ -45,7 +67,17 @@ export function ResultsPanel({ state, onRetry, onEdit }: ResultsPanelProps) {
         </Notice>
       )
     case 'success':
-      return <Results data={state.data} onRetry={onRetry} />
+      return (
+        <Results
+          data={state.data}
+          onRetry={onRetry}
+          selectedRouteIndex={selectedRouteIndex}
+          onSelectRoute={onSelectRoute}
+          selection={selection}
+          onSelectCheckpoint={onSelectCheckpoint}
+          inlineDetails={inlineDetails}
+        />
+      )
   }
 }
 
@@ -71,9 +103,21 @@ function Loading() {
   )
 }
 
-function Results({ data, onRetry }: { data: AnalyzeResponse; onRetry: () => void }) {
+interface ResultsProps {
+  data: AnalyzeResponse
+  onRetry: () => void
+  selectedRouteIndex: number | null
+  onSelectRoute: (routeIndex: number) => void
+  selection: Selection | null
+  onSelectCheckpoint: (selection: Selection | null) => void
+  inlineDetails: Details | null
+}
+
+function Results({ data, onRetry, selectedRouteIndex, onSelectRoute, selection, onSelectCheckpoint, inlineDetails }: ResultsProps) {
   const ranked = routesByRank(data)
   const best = ranked.find((route) => route.recommended) ?? ranked[0]
+  const chosen = selectedRouteIndex ?? (data.recommended_has_no_travel ? ranked[0].index : best.index)
+  const chosenRoute = data.routes.find((route) => route.index === chosen) ?? best
   const unscored = Math.round(best.metrics.unknown_miles)
   const noneClear = data.recommended_has_no_travel
 
@@ -92,9 +136,9 @@ function Results({ data, onRetry }: { data: AnalyzeResponse; onRetry: () => void
           </Notice>
           <div>
             <div className={styles.listLabel}>Ranked, best first</div>
-            <ol className={styles.list}>
+            <ol className={styles.list} aria-label="Ranked routes">
               {ranked.map((route) => (
-                <RouteRow key={route.index} route={route} />
+                <RouteRow key={route.index} route={route} selected={route.index === chosen} onSelect={onSelectRoute} />
               ))}
             </ol>
           </div>
@@ -113,21 +157,26 @@ function Results({ data, onRetry }: { data: AnalyzeResponse; onRetry: () => void
               {unscored} mi have no forecast and aren’t scored.
             </Notice>
           ) : null}
-          <RecommendedCard route={best} data={data} />
+          <RecommendedCard route={best} data={data} selected={best.index === chosen} onSelect={onSelectRoute} />
           {ranked.length > 1 ? (
             <div>
               <div className={styles.listLabel}>Other routes</div>
-              <ol className={styles.list}>
+              <ol className={styles.list} aria-label="Other routes">
                 {ranked
                   .filter((route) => route !== best)
                   .map((route) => (
-                    <RouteRow key={route.index} route={route} />
+                    <RouteRow key={route.index} route={route} selected={route.index === chosen} onSelect={onSelectRoute} />
                   ))}
               </ol>
             </div>
           ) : null}
         </>
       )}
+
+      {inlineDetails ? (
+        <CheckpointDetails details={inlineDetails} onClose={() => onSelectCheckpoint(null)} />
+      ) : null}
+      <CheckpointList route={chosenRoute} selection={selection} onSelect={onSelectCheckpoint} />
     </div>
   )
 }
