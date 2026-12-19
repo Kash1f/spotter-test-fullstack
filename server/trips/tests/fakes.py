@@ -40,6 +40,65 @@ class FakeSession:
         return item
 
 
+class FakeMapbox:
+    """Stands in for MapboxClient: returns the given routes or raises the given error."""
+
+    def __init__(self, routes=None, error: Optional[Exception] = None, places=None):
+        self._routes = routes or []
+        self._error = error
+        self._places = places or []
+        self.route_calls: list[tuple] = []
+        self.geocode_calls: list[tuple] = []
+
+    def get_routes(self, origin, destination, load_lb):
+        self.route_calls.append((origin, destination, load_lb))
+        if self._error is not None:
+            raise self._error
+        return list(self._routes)
+
+    def geocode(self, query, limit=5):
+        self.geocode_calls.append((query, limit))
+        if self._error is not None:
+            raise self._error
+        return list(self._places)
+
+
+class FakeWeather:
+    """Stands in for OpenMeteoClient.
+
+    `sample_for(coordinate, hour)` returns a WeatherSample or None (= no forecast).
+    The fake builds one hourly series per point covering start..end (+1 h of slack).
+    """
+
+    def __init__(self, sample_for=None, error: Optional[Exception] = None, wrong_length: bool = False):
+        self._sample_for = sample_for or (lambda coordinate, hour: None)
+        self._error = error
+        self._wrong_length = wrong_length
+        self.calls: list[dict[str, Any]] = []
+
+    def fetch_hourly(self, points, start, end):
+        from datetime import timedelta
+
+        self.calls.append({"points": list(points), "start": start, "end": end})
+        if self._error is not None:
+            raise self._error
+        first = start.replace(minute=0, second=0, microsecond=0)
+        hours = []
+        moment = first
+        while moment <= end + timedelta(hours=1):
+            hours.append(moment)
+            moment += timedelta(hours=1)
+        series = []
+        for point in points:
+            by_hour = {}
+            for hour in hours:
+                sample = self._sample_for(point, hour)
+                if sample is not None:
+                    by_hour[hour] = sample
+            series.append(by_hour)
+        return series[:-1] if self._wrong_length else series
+
+
 class FakeCache:
     """Minimal cache with the get/set interface of Django's cache."""
 

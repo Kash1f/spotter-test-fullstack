@@ -67,6 +67,12 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_USER": None,
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "trips.api_errors.handle_exception",
+    # Per client address; protects the small Mapbox quota. Counters live in the cache.
+    "DEFAULT_THROTTLE_RATES": {
+        "analyze": os.environ.get("THROTTLE_ANALYZE", "20/min"),
+        "geocode": os.environ.get("THROTTLE_GEOCODE", "60/min"),
+    },
 }
 
 # Weather responses are cached in process memory (see services/clients).
@@ -77,6 +83,8 @@ MAPBOX_ACCESS_TOKEN = os.environ.get("MAPBOX_ACCESS_TOKEN", "")
 OPEN_METEO_BASE_URL = os.environ.get("OPEN_METEO_BASE_URL", "https://api.open-meteo.com/v1/forecast")
 HTTP_TIMEOUT_SECONDS = float(os.environ.get("HTTP_TIMEOUT_SECONDS", "10"))
 WEATHER_CACHE_TTL_SECONDS = int(os.environ.get("WEATHER_CACHE_TTL_SECONDS", "1800"))
+# Route lines sent to the browser are simplified to this tolerance (about 100 m).
+ROUTE_SIMPLIFY_TOLERANCE_MILES = float(os.environ.get("ROUTE_SIMPLIFY_TOLERANCE_MILES", "0.06"))
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
