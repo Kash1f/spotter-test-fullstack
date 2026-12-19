@@ -34,6 +34,15 @@ class Coordinate(NamedTuple):
 
 
 @dataclass(frozen=True)
+class Place:
+    """A geocoded search result."""
+
+    name: str  # short name, e.g. "Dallas"
+    label: str  # full description, e.g. "Dallas, Texas, United States"
+    coordinate: Coordinate
+
+
+@dataclass(frozen=True)
 class Route:
     """One candidate route as returned by the routing provider."""
 
