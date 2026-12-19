@@ -5,6 +5,22 @@
 # They are never copied into an image (see server/.dockerignore).
 
 services:
+  postgres:
+    image: postgres:17-alpine
+    # Holds only the request log. The password comes from the .env file next to this one.
+    environment:
+      POSTGRES_USER: routeguard
+      POSTGRES_DB: routeguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Create a .env file next to docker-compose.yml with POSTGRES_PASSWORD=... (see .env.example)}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U routeguard -d routeguard"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     # A cache only: no saving to disk, 64 MB cap, oldest entries evicted first.
@@ -25,8 +41,11 @@ services:
       DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1,backend"
       REDIS_URL: "redis://redis:6379/0"
       THROTTLE_NUM_PROXIES: "1"   # nginx is one proxy in front: count real clients, not nginx
+      DATABASE_URL: "postgres://routeguard:${POSTGRES_PASSWORD}@postgres:5432/routeguard"
     depends_on:
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=3)"]
@@ -35,7 +54,10 @@ services:
       retries: 5
       start_period: 10s
     restart: unless-stopped
-    # No published port: only nginx (inside the compose network) can reach the API.
+    # The web app reaches the API through nginx. This port is only for the staff pages
+    # (/admin/ login and /logs/), and only from this machine: it is bound to 127.0.0.1.
+    ports:
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build: ./client
@@ -45,3 +67,6 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -18,7 +18,7 @@ The build, phase by phase. Each phase lists what was built, how it was checked, 
 
 ## 2. Decisions already made (apply to every phase)
 - Routing and geocoding: **Mapbox**. Weather: **Open-Meteo**. Map: **MapLibre GL**.
-- Frontend in **TypeScript**. Backend **stateless, no database**.
+- Frontend in **TypeScript**. Backend stores no trip data (a request log was added later, D58).
 - Ranking: strict lexicographic with a small tolerance, with **No Travel miles as the first criterion**.
 - Checkpoint interval is a **user-selectable** setting (10 / 25 / 50 miles, default 25).
 - Slider hour 0 means the **departure hour** (changed in Phase 6, was "now"); the label shows the clock time.

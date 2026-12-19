@@ -16,7 +16,7 @@ _ERROR = inline_serializer(
         "error": inline_serializer(
             "ApiErrorBody",
             {
-                "code": s.CharField(help_text="Machine-readable, e.g. validation_error, no_route, throttled."),
+                "code": s.CharField(help_text="Machine-readable, e.g. invalid_request, no_route, throttled."),
                 "message": s.CharField(help_text="Safe to show to a user."),
                 "details": s.JSONField(required=False, help_text="Per-field messages for validation errors."),
             },

@@ -10,7 +10,7 @@ React (Vite, TS)  ──HTTPS/JSON──►  Django + DRF  ──►  Mapbox (ge
   heatmap rendering                 services + pure domain
 ```
 
-**Stateless, no database.** Every request computes a result from inputs and external APIs. There's nothing to persist: no users, no saved trips. A DB would add migrations and hosting cost for no benefit. Weather responses and the rate-limit counters use Django's cache: in process memory by default, or a shared Redis cache when `REDIS_URL` is set (as in Docker).
+**No trip data is stored.** Every request computes a result from inputs and external APIs; there are no users and no saved trips. The only stored data is a request log (counts, timings and status codes, never addresses or places) in PostgreSQL, shown on a staff-only page (D58, D59). Weather responses and the rate-limit counters use Django's cache: in process memory by default, or a shared Redis cache when `REDIS_URL` is set (as in Docker).
 
 ### Frontend responsibilities
 - Input form + validation (UX-level only; backend revalidates)
@@ -117,7 +117,7 @@ spotter-test/
 | 1 | **Mapbox** for geocoding and directions | OpenRouteService | ORS limits alternative routes to 100 km; the app needs 3 routes on long hauls. Mapbox returns up to 2 alternatives and per-segment durations |
 | 2 | **Open-Meteo** for weather | NWS, OpenWeatherMap, Tomorrow.io (not researched in depth) | No key, spec units available directly (mph, in/hr), multi-location requests, hourly data. Non-commercial use only. The per-request location limit is not documented; testing showed 100 locations per request is safe (400 failed), so we chunk at 100 |
 | 3 | **TypeScript** on the frontend | Plain JavaScript | The API-to-map data shapes are intricate; compile-time checks catch mismatches |
-| 4 | **Stateless backend, no database** | SQLite/Postgres | Nothing needs to persist; a DB adds migrations, cost and failure modes |
+| 4 | **No trip data stored** (a database holds only the request log, D58) | Saving trips | Nothing about a trip needs to persist |
 | 5 | **No Travel miles as ranking criterion 0** | Rank on the spec's four criteria only | A route with impassable stretches must never beat one without |
 | 6 | **Checkpoint interval is user-selectable** (10/25/50, default 25) | Fixed interval; all three at once | Lets the user trade resolution against API load |
 | 7 | **Slider hour 0 = the departure hour**; label shows clock time | Hour 0 = now | Changed during the build: with hour 0 at departure, the heatmap at hour 0 matches the first checkpoint's forecast exactly |

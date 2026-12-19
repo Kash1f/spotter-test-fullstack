@@ -16,6 +16,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from .caches import build_caches
+from .databases import build_databases
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -41,6 +42,13 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 
 INSTALLED_APPS = [
+    # admin, auth, contenttypes, sessions and messages exist for one reason: the staff login that
+    # protects the request-log page (/logs/). The public API itself still has no users.
+    "django.contrib.admin",
+    "django.contrib.auth",
+    "django.contrib.contenttypes",
+    "django.contrib.sessions",
+    "django.contrib.messages",
     "django.contrib.staticfiles",
     "corsheaders",
     "rest_framework",
@@ -51,17 +59,32 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "corsheaders.middleware.CorsMiddleware",
+    "trips.request_log.AnalyzeLogMiddleware",  # one log row per analyze call
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.messages.middleware.MessageMiddleware",
 ]
 
-# Only the Swagger page (/api/docs/) uses a template, and it ships inside drf-spectacular.
+# Templates: the Swagger page (ships with drf-spectacular), the admin login and the /logs/ page.
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
         "APP_DIRS": True,
-        "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},  # the debug toolbar needs it
+        "OPTIONS": {
+            "context_processors": [
+                "django.template.context_processors.request",  # the debug toolbar needs it
+                "django.contrib.auth.context_processors.auth",  # the admin login needs these two
+                "django.contrib.messages.context_processors.messages",
+            ]
+        },
     }
 ]
+
+# Outside DEBUG nothing serves /static/ (the admin styles), so WhiteNoise does it, from STATIC_ROOT.
+if not DEBUG:
+    MIDDLEWARE.insert(1, "whitenoise.middleware.WhiteNoiseMiddleware")
 
 # Django Debug Toolbar: development only. It switches on only when DEBUG is true AND the package is
 # installed (requirements-dev.txt), so production images, which skip that file, never load it.
@@ -74,7 +97,9 @@ ROOT_URLCONF = "config.urls"
 WSGI_APPLICATION = "config.wsgi.application"
 
 # Stateless service: no database.
-DATABASES: dict = {}
+# PostgreSQL when DATABASE_URL is set (Docker, production); a local SQLite file otherwise.
+# The database holds only the request log, never trip data.
+DATABASES = build_databases(os.environ.get("DATABASE_URL", ""), BASE_DIR)
 
 # CORS: only the configured frontend origins may call the API from a browser.
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
@@ -117,6 +142,23 @@ TIME_ZONE = "UTC"
 USE_TZ = True
 
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"  # `collectstatic` fills it at image build time
+
+# Staff login (admin) cookies. Behind HTTPS set SECURE_COOKIES=true, TRUST_PROXY_SSL=true and
+# CSRF_TRUSTED_ORIGINS=https://your.domain; over plain http (local Docker) leave them unset.
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.environ.get("SECURE_COOKIES", "false").lower() == "true"
+CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+if os.environ.get("TRUST_PROXY_SSL", "false").lower() == "true":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# One JSON line per analyze call goes to the console (see trips/request_log.py).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "loggers": {"trips.requestlog": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "Spotter weather-aware truck routing API",

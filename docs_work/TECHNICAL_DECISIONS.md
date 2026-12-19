@@ -4,9 +4,9 @@ Living document. Each entry reflects what is **actually implemented**. Format: C
 
 ---
 
-## D1. Stateless backend, no database
+## D1. Stateless trip logic, no trip data stored
 - **Context:** The app takes an input, calls external APIs, computes, returns. Nothing needs to persist (no users, no saved trips).
-- **Decision:** No database. `DATABASES = {}`; the admin, auth, sessions and messages apps are not installed. Weather responses are cached in process memory (`LocMemCache`).
+- **Decision:** No trip data is stored. Weather responses are cached in process memory (`LocMemCache`). **Update:** a database was added later, only for the request log (D58); trip inputs and results are still never stored.
 - **Alternatives:** SQLite/Postgres for saved trips or cached weather.
 - **Why:** A DB adds migrations, hosting cost and failure modes with no benefit for the requirements.
 - **Trade-offs:** By default the cache is in process memory (per worker, lost on restart); with `REDIS_URL` set it is a shared Redis cache (D51). Saved trips or history would require adding a DB later.
@@ -268,3 +268,20 @@ Living document. Each entry reflects what is **actually implemented**. Format: C
 - **Why:** the stock nginx table has no `.mjs` entry, so the map library's web worker was sent as `application/octet-stream`. Browsers refuse to run a module worker with that type. The page loaded, but routes, checkpoints and the heatmap did not draw, while the background and HTML markers still did.
 - **Found by:** looking at the Docker app in a browser. Unit tests and `vite preview` could not show it, because only nginx sets this header.
 - **Verified:** the check passes with the fix and fails without it (worker served as `application/octet-stream`, "Worker failed to load").
+
+## D58. Request log in PostgreSQL, shown on a staff-only page
+- **Decision:** one row per `POST /api/analyze/` (middleware `trips/request_log.py`): time, duration, HTTP status, error code, route and checkpoint counts, interval, load and weather coverage. The same data goes to the console as one JSON line. PostgreSQL in Docker (`DATABASE_URL`); a local SQLite file when it is unset, so tests and a plain local run need no server.
+- **Privacy:** the table has no column for the client address, place names, coordinates or the provider token, and the middleware reads only the load and interval from the request body. A test sends known secrets and checks they appear nowhere in the database or the log.
+- **Fail-soft:** a logging or database failure is caught and never changes the API response (same rule as the Redis cache, D52). Console line first, so it exists even when the database is down.
+- **Alternatives:** logging to a file only; a hosted log service; the Django admin to browse rows.
+- **Why:** the log answers "how is the API used and how slow is it" without storing anything about the people or trips.
+- **Cost:** a fourth Docker service with a volume, and one INSERT (a few ms) per analyze call. Old rows are not deleted automatically.
+
+## D59. Logs page: Django template, DataTables with server-side paging, staff login
+- **Decision:** `/logs/` is a Django template with a DataTables table that asks `/logs/data/` for one page at a time (page size capped at 100, sorting on a fixed set of columns). Access uses Django's admin login (`/admin/`): a staff user is created with `createsuperuser`. Anonymous visitors are redirected to the login; the data endpoint answers 403.
+- **Why:** server-side paging stays fast with many rows; reusing the admin login avoids writing a password system.
+- **Cost:** the auth, admin, sessions and messages apps are now installed (they were not before). Over HTTPS set `SECURE_COOKIES`, `TRUST_PROXY_SSL` and `CSRF_TRUSTED_ORIGINS`. DataTables and jQuery load from a CDN, so the page needs internet access.
+
+## D60. WhiteNoise serves static files outside DEBUG
+- **Decision:** `WhiteNoiseMiddleware` serves `/static/` (the admin's CSS) from `STATIC_ROOT`, filled by `collectstatic` at image build time.
+- **Why:** gunicorn does not serve static files, and a separate web server just for them would be more moving parts.
