@@ -18,7 +18,7 @@ class Migration(migrations.Migration):
                 ('created_at', models.DateTimeField(auto_now_add=True, db_index=True)),
                 ('duration_ms', models.PositiveIntegerField()),
                 ('status_code', models.PositiveSmallIntegerField()),
-                ('error_code', models.CharField(blank=True, help_text='e.g. invalid_request, no_route, throttled', max_length=40)),
+                ('error_code', models.CharField(blank=True, help_text='e.g. invalid_request, no_route, rate_limited', max_length=40)),
                 ('route_count', models.PositiveSmallIntegerField(blank=True, null=True)),
                 ('checkpoint_count', models.PositiveIntegerField(blank=True, null=True)),
                 ('interval_miles', models.PositiveSmallIntegerField(blank=True, null=True)),

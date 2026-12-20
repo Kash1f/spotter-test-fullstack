@@ -4,12 +4,12 @@ Living document. Each entry reflects what is **actually implemented**. Format: C
 
 ---
 
-## D1. Stateless trip logic, no trip data stored
-- **Context:** The app takes an input, calls external APIs, computes, returns. Nothing needs to persist (no users, no saved trips).
-- **Decision:** No trip data is stored. Weather responses are cached in process memory (`LocMemCache`). **Update:** a database was added later, only for the request log (D58); trip inputs and results are still never stored.
-- **Alternatives:** SQLite/Postgres for saved trips or cached weather.
-- **Why:** A DB adds migrations, hosting cost and failure modes with no benefit for the requirements.
-- **Trade-offs:** By default the cache is in process memory (per worker, lost on restart); with `REDIS_URL` set it is a shared Redis cache (D51). Saved trips or history would require adding a DB later.
+## D1. No trip data is stored; the database holds only a request log
+- **Context:** The app takes an input, calls external APIs, computes and returns. Nothing about a trip needs to persist (no users, no saved trips).
+- **Decision:** Trip inputs and results are never stored. The only database use is the request log (D58): timings, counts and status codes, with no addresses or place names. Weather responses are cached in a shared Redis cache when `REDIS_URL` is set (D51), otherwise in process memory (`LocMemCache`).
+- **Alternatives:** Saving trips or caching weather in the database.
+- **Why:** Nothing about a trip needs to persist, and storing trips would add privacy exposure, migrations and failure modes with no benefit for the requirements. The request log is kept separate so the API can be observed without storing anything about the people or trips.
+- **Trade-offs:** Without Redis the cache lives in each worker's memory and is lost on restart. Saved trips or history would need new tables and a privacy decision.
 
 ## D2. Django + DRF backend, React + Vite + TypeScript frontend
 - **Context:** The brief mandates React + Django.
